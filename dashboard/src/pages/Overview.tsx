@@ -25,6 +25,7 @@ export default function Overview() {
   if (!meta || !a || !ret) return <Loading error={ans.error} />;
   const m = Object.fromEntries(a.metrics.map((x) => [x.key, x]));
   const hybrid = ret.configs.find((c) => c.key === ret.default)!;
+  const vector = ret.configs.find((c) => c.key === "vector");
   const corr = m.mean_correctness, cited = m.cited_gold_file, abst = m.abstained;
 
   return (
@@ -40,7 +41,7 @@ export default function Overview() {
         <Tile label="Abstained" value={<>{fmt.pct(abst.rag, 0)} → {fmt.pct(abst.agent, 0)}</>}
               sub={<>{fmt.pts(abst.diff)} pts, CI [{fmt.pts(abst.lo)}, {fmt.pts(abst.hi)}]: answers more questions</>} />
         <Tile label="Hybrid retrieval recall@5" value={fmt.pct(hybrid.all["recall@5"], 1)}
-              sub={<>vector + BM25 with RRF, {fmt.ms(hybrid.latency_ms.p50)} p50 on CPU</>} />
+              sub={<>vector + BM25 with RRF; MRR@10 {vector ? `${vector.all["mrr@10"].toFixed(2)} → ` : ""}{hybrid.all["mrr@10"].toFixed(2)} vs vector only</>} />
       </div>
 
       <div className="card section">
