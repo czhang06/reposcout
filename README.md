@@ -3,6 +3,9 @@
 Agentic RAG over the Apache Airflow codebase, docs and issues. It answers developer
 questions with `file:line` citations that link to GitHub at the indexed commit.
 
+**[Eval dashboard →](https://czhang06.github.io/reposcout/)** retrieval ablation, agent vs
+RAG with confidence intervals, and every question with both answers and the judge's reasoning.
+
 **Status: week 3 of 5.** Ingestion of code, docs and merged PRs; hybrid search (vector +
 BM25 with reciprocal rank fusion); an 82-question eval set built from real Airflow
 fixes, with a retrieval ablation and paired-bootstrap significance tests; a LangGraph
@@ -35,6 +38,8 @@ uvicorn reposcout.api:app --reload      # POST /ask or POST /agent {"question": 
 reposcout eval-retrieval                 # retrieval ablation -> results/
 reposcout eval-answers data/airflow --limit 10             # agent, LLM-judged (see "Judging")
 reposcout eval-answers data/airflow --limit 10 --mode rag  # single-shot baseline
+reposcout export                         # results/ -> dashboard/public/data/*.json
+cd dashboard && npm install && npm run dev   # the eval dashboard at http://localhost:5173
 pytest
 ```
 
@@ -182,6 +187,15 @@ What this shows:
   blocks to the tools list, so that request failed with a 400. It now keeps the
   same tools and sets `tool_choice: none`.
 - Ollama silently cut prompts to its 4,096-token default context. RepoScout now sets 12K.
+
+## Dashboard
+
+`dashboard/` is a static React + Vite site (d3 for the charts) published to GitHub Pages by
+`.github/workflows/pages.yml` on every push to `main`. It reads only the JSON snapshot in
+`dashboard/public/data/`, which `reposcout export` (`src/reposcout/export.py`) builds from the
+tracked files in `results/` and `evals/`, so re-run the export and commit the snapshot
+whenever `results/` changes. Agent citation links and tool-call timelines come from the local
+traces in `results/traces/` (gitignored); the export includes them only when they exist.
 
 ## Indexing measurements
 

@@ -317,5 +317,16 @@ def compare_answers(
     typer.echo("\n* = 95% interval excludes 0")
 
 
+@app.command()
+def export(
+    out: Path = typer.Option(Path("dashboard/public/data"), help="Where to write the dashboard's JSON files"),
+):
+    """Export eval results (results/, evals/) as static JSON for the dashboard."""
+    from reposcout.export import export as run_export
+
+    for p in run_export(Path("."), out):
+        typer.echo(f"wrote {p} ({p.stat().st_size / 1024:.0f} KB)")
+
+
 if __name__ == "__main__":
     app()
