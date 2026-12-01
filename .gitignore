@@ -34,3 +34,6 @@ Thumbs.db
 
 # Local Claude Code config
 .claude/
+
+# Eval run logs
+results/*.log

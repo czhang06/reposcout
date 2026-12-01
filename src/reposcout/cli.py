@@ -134,6 +134,8 @@ def eval_retrieval(
         ["cross-encoder/ms-marco-MiniLM-L-6-v2"], "--reranker", "-r", help="Cross-encoder models to try (repeatable)"
     ),
     candidates: int = typer.Option(30, help="Candidates per retriever before fusion/rerank"),
+    source: list[str] = typer.Option(None, "--source", "-s",
+                                     help="Only search these source types, e.g. -s code -s doc (default: all)"),
     out: Path = typer.Option(Path("results")),
 ):
     """Run the retrieval ablation: vector, BM25, hybrid, hybrid + each reranker."""
@@ -143,13 +145,15 @@ def eval_retrieval(
     s, embedder, store = _setup()
     questions = EvalQuestion.load(dataset)
     base = Retriever(embedder, store)
+    src = source or None
     runs = [
-        (base, RetrievalConfig(keyword=False, candidates=candidates)),
-        (base, RetrievalConfig(vector=False, candidates=candidates)),
-        (base, RetrievalConfig(candidates=candidates)),
+        (base, RetrievalConfig(keyword=False, candidates=candidates, source_types=src)),
+        (base, RetrievalConfig(vector=False, candidates=candidates, source_types=src)),
+        (base, RetrievalConfig(candidates=candidates, source_types=src)),
     ]
     for name in reranker:
-        runs.append((Retriever(embedder, store, CrossEncoderReranker(name)), RetrievalConfig(rerank=True, candidates=candidates)))
+        runs.append((Retriever(embedder, store, CrossEncoderReranker(name)),
+                     RetrievalConfig(rerank=True, candidates=candidates, source_types=src)))
 
     base.retrieve("warm up", 1, RetrievalConfig())  # builds the BM25 index outside the timings
     results = []
@@ -164,6 +168,7 @@ def eval_retrieval(
         "index": f"{store.count()} chunks",
         "embedder": s.embed_model,
         "candidates": candidates,
+        "sources": src or "all",
         "commit": store.chunks[0].commit if getattr(store, "chunks", None) else None,
     }
     path = save(results, out, meta)
@@ -320,11 +325,12 @@ def compare_answers(
 @app.command()
 def export(
     out: Path = typer.Option(Path("dashboard/public/data"), help="Where to write the dashboard's JSON files"),
+    dataset: str = typer.Option("airflow_v2", help="Eval set to export (evals/<name>.jsonl)"),
 ):
     """Export eval results (results/, evals/) as static JSON for the dashboard."""
     from reposcout.export import export as run_export
 
-    for p in run_export(Path("."), out):
+    for p in run_export(Path("."), out, dataset):
         typer.echo(f"wrote {p} ({p.stat().st_size / 1024:.0f} KB)")
 
 

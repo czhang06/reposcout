@@ -1,6 +1,6 @@
 """Export the eval results as static JSON for the dashboard (`dashboard/public/data/`).
 
-Reads only files tracked in git (results/*.json, evals/airflow_v1.jsonl,
+Reads only files tracked in git (results/*.json, evals/airflow_v*.jsonl,
 evals/spot_check_v1.json), plus the agent traces in results/traces/ when they exist
 locally. Traces are gitignored, so without them the agent citations and tool-call
 steps are left out of questions.json; everything else is the same.
@@ -21,8 +21,14 @@ from reposcout.evals.compare import paired_bootstrap
 REPO_URL = "https://github.com/czhang06/reposcout"
 AIRFLOW_URL = "https://github.com/apache/airflow"
 
-# From the README's indexing measurements; the index itself (data/) is not tracked.
-INDEX = {"chunks": 2559, "code_chunks": 1081, "doc_chunks": 1478, "prs": 701, "embed_seconds": 198}
+# Index sizes per eval set, from the README's indexing measurements (data/ is not tracked).
+INDEXES = {
+    "airflow_v1": {"chunks": 2559, "code_chunks": 1081, "doc_chunks": 1478, "prs": 701, "embed_seconds": 198},
+    "airflow_v2": {"chunks": 6190, "code_chunks": 4742, "doc_chunks": 1448, "prs": 2066, "embed_seconds": 450},
+}
+DEFAULT_DATASET = "airflow_v2"
+# The hand-graded judge spot check was drawn from v1 and graded v1's agent answers.
+REVIEW_DATASET = "airflow_v1"
 
 # Retrieval config names in results/retrieval-*.json -> short key and label.
 CONFIGS = {
@@ -53,8 +59,8 @@ def _read_json(p: Path):
     return json.loads(p.read_text(encoding="utf-8"))
 
 
-def _questions(root: Path) -> list[dict]:
-    text = (root / "evals" / "airflow_v1.jsonl").read_text(encoding="utf-8")
+def _questions(root: Path, dataset: str) -> list[dict]:
+    text = (root / "evals" / f"{dataset}.jsonl").read_text(encoding="utf-8")
     return [json.loads(line) for line in text.splitlines() if line.strip()]
 
 
@@ -65,9 +71,15 @@ def _latest(root: Path, pattern: str, pick=lambda d: True) -> Path:
     raise FileNotFoundError(f"no {pattern} in {root / 'results'}")
 
 
-def _full_run(mode: str):
-    """The newest answer run of this mode that covers the whole dataset (not a --limit smoke run)."""
-    return lambda d: d.get("meta", {}).get("mode") == mode and d["result"]["n"] >= 82
+def _on(dataset: str):
+    """Results whose meta names this eval set (paths may use / or \\)."""
+    return lambda d: dataset in str(d.get("meta", {}).get("dataset", "")).replace("\\", "/")
+
+
+def _full_run(mode: str, dataset: str, n: int):
+    """The newest answer run of this mode over the whole eval set (not a --limit smoke run)."""
+    on = _on(dataset)
+    return lambda d: on(d) and d.get("meta", {}).get("mode") == mode and d["result"]["n"] >= n
 
 
 def _ci(r: dict) -> dict:
@@ -86,12 +98,13 @@ def wilson(k: int, n: int, z: float = 1.96) -> tuple[float, float]:
     return (centre - half, centre + half)
 
 
-def _retrieval(root: Path) -> tuple[dict, dict]:
-    path = _latest(root, "retrieval-*.json")
+def _retrieval(root: Path, dataset: str) -> tuple[dict, dict]:
+    path = _latest(root, "retrieval-*.json", _on(dataset))
     data = _read_json(path)
     configs, per_q = [], {}
     for r in data["results"]:
-        key, label = CONFIGS.get(r["config"], (r["config"], r["config"]))
+        name = r["config"].split(" [")[0]  # drop a " [code, doc]" source filter suffix
+        key, label = CONFIGS.get(name, (name, name))
         configs.append({"key": key, "label": label, "config": r["config"],
                         **{seg: {k: r[seg][k] for k in ["n", *RETRIEVAL_METRICS]} for seg in ("all", "with_symbol", "no_symbol")},
                         "latency_ms": r["latency_ms"]})
@@ -215,7 +228,11 @@ def _questions_out(questions: list[dict], rag: dict, agent: dict, hybrid: dict, 
     return rows, matched
 
 
-def _judge(root: Path, questions: list[dict], agent: dict, agent_file: str) -> dict:
+def _judge(root: Path) -> dict:
+    """Judge vs hand grades on the seeded spot-check sample (v1 questions, v1 agent answers)."""
+    questions = _questions(root, REVIEW_DATASET)
+    agent_path = _latest(root, "answers-*.json", _full_run("agent", REVIEW_DATASET, len(questions)))
+    agent, agent_file = _read_json(agent_path)["result"], agent_path.name
     labels = _read_json(root / "evals" / "spot_check_v1.json")
     by_id = {q["id"]: q for q in agent["per_question"]}
     picked = sorted(random.Random(REVIEW_SEED).sample(questions, min(REVIEW_N, len(questions))), key=lambda q: q["id"])
@@ -229,7 +246,7 @@ def _judge(root: Path, questions: list[dict], agent: dict, agent_file: str) -> d
     exact = sum(r["human"] == r["judge"] for r in graded)
     lo, hi = wilson(exact, len(graded))
     return {
-        "n": REVIEW_N, "seed": REVIEW_SEED, "answers": agent_file,
+        "n": REVIEW_N, "seed": REVIEW_SEED, "dataset": REVIEW_DATASET, "answers": agent_file,
         "graded": len(graded), "exact": exact,
         "within_one": sum(abs(r["human"] - r["judge"]) <= 1 for r in graded),
         "fair": sum(r["verdict"] == "keep" for r in rows),
@@ -240,14 +257,14 @@ def _judge(root: Path, questions: list[dict], agent: dict, agent_file: str) -> d
     }
 
 
-def export(root: Path = Path("."), out: Path | None = None) -> list[Path]:
-    """Write the dashboard's five JSON files and return their paths."""
+def export(root: Path = Path("."), out: Path | None = None, dataset: str = DEFAULT_DATASET) -> list[Path]:
+    """Write the dashboard's five JSON files for one eval set and return their paths."""
     root = Path(root)
     out = Path(out) if out else root / "dashboard" / "public" / "data"
-    questions = _questions(root)
-    retrieval, hybrid = _retrieval(root)
-    rag_path = _latest(root, "answers-*.json", _full_run("rag"))
-    agent_path = _latest(root, "answers-*.json", _full_run("agent"))
+    questions = _questions(root, dataset)
+    retrieval, hybrid = _retrieval(root, dataset)
+    rag_path = _latest(root, "answers-*.json", _full_run("rag", dataset, len(questions)))
+    agent_path = _latest(root, "answers-*.json", _full_run("agent", dataset, len(questions)))
     rag, agent = _read_json(rag_path)["result"], _read_json(agent_path)["result"]
     traces = _traces(root)
     qrows, matched = _questions_out(questions, rag, agent, hybrid, traces)
@@ -264,7 +281,8 @@ def export(root: Path = Path("."), out: Path | None = None) -> list[Path]:
             "n_questions": len(questions),
             "n_with_symbol": sum(q["mentions_symbol"] for q in questions),
             "date_range": [dates[0], dates[-1]] if dates else None,
-            "index": INDEX,
+            "dataset": dataset,
+            "index": INDEXES[dataset],
             "embedder": retrieval["meta"].get("embedder"),
             "answer_model": agent["config"].split("-> ")[-1],
             "judge": agent.get("judge"),
@@ -273,7 +291,7 @@ def export(root: Path = Path("."), out: Path | None = None) -> list[Path]:
         "retrieval": retrieval,
         "answers": _answers(rag, agent, rag_path.name, agent_path.name),
         "questions": qrows,
-        "judge": _judge(root, questions, agent, agent_path.name),
+        "judge": _judge(root),
     }
     out.mkdir(parents=True, exist_ok=True)
     paths = []
