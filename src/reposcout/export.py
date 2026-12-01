@@ -13,6 +13,7 @@ from __future__ import annotations
 import json
 import math
 import random
+import re
 import time
 from pathlib import Path
 
@@ -169,8 +170,11 @@ def _traces(root: Path) -> dict[str, list[dict]]:
     tdir = root / "results" / "traces"
     if not tdir.is_dir():
         return out
-    for p in sorted(tdir.glob("*-v1-*.json")):
-        qid = "v1-" + p.stem.rsplit("-v1-", 1)[1]
+    for p in sorted(tdir.glob("*.json")):
+        m = re.search(r"(v\d+-\d+)$", p.stem)  # trace files end in -<question id>
+        if not m:
+            continue
+        qid = m.group(1)
         try:
             out.setdefault(qid, []).append(_read_json(p))
         except (json.JSONDecodeError, OSError):
