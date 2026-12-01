@@ -23,6 +23,7 @@ export default function Agent() {
   const qs = useData<Question[]>("questions").data;
   if (!a) return <Loading error={error} />;
   const corr = a.metrics.find((m) => m.key === "mean_correctness")!;
+  const unfaithful = qs?.filter((q) => !q.agent.faithful) ?? null;
   const h = a.head_to_head;
   const hist = Object.entries(a.agent.tool_calls_hist).map(([k, v]) => [+k, v] as const).sort((x, y) => x[0] - y[0]);
   const stops = Object.entries(a.agent.stop_reasons).sort((x, y) => y[1] - x[1]);
@@ -110,8 +111,10 @@ export default function Agent() {
           <h2>Bugs found while running this eval <span className="muted small">(all fixed)</span></h2>
           <ul className="explain steps">{BUGS.map((b, i) => <li key={i}>{b}</li>)}</ul>
           <div className="notice" style={{ marginTop: 16, marginBottom: 0 }}>
-            Of the answers the judge marked unfaithful, the verify step flagged only 1. It catches invented identifiers and bad citation ids,
-            not wrong claims about what the code does. Checking claims against their cited sources is next.
+            {unfaithful != null ? <>Of the {unfaithful.length} agent answers the judge marked unfaithful, the verify step flagged only{" "}
+              {unfaithful.filter((q) => q.agent.issues_left > 0).length}. </> : null}
+            It catches invented identifiers and bad citation ids, not wrong claims about what the code does. Checking claims against their
+            cited sources is next.
           </div>
         </div>
       </div>

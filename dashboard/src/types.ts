@@ -10,7 +10,7 @@ export type Ci = { diff: number; lo: number; hi: number; wins: number; losses: n
 
 export type Retrieval = {
   source: string; default: string; n_boot: number;
-  meta: { dataset: string; index: string; embedder: string; candidates: number; commit: string };
+  meta: { dataset: string; index: string; embedder: string; candidates: number; commit: string; sources?: string[] | string };
   configs: { key: string; label: string; config: string; all: Seg; with_symbol: Seg; no_symbol: Seg; latency_ms: { p50: number; p95: number } }[];
   comparisons: ({ baseline: string; candidate: string; metric: "recall@5" | "mrr@10"; n: number } & Ci)[];
 };
@@ -50,7 +50,7 @@ export type Question = {
 };
 
 export type Judge = {
-  n: number; seed: number; answers: string; graded: number; exact: number; within_one: number; fair: number;
+  n: number; seed: number; dataset?: string; answers: string; graded: number; exact: number; within_one: number; fair: number;
   judge_higher: number; judge_lower: number; wilson_exact: [number, number];
   rows: { id: string; question: string; title: string; pr: number | null; human: number | null; judge: number | null; verdict: string | null; note: string }[];
 };

@@ -129,7 +129,7 @@ def agent(
 
 @app.command("eval-retrieval")
 def eval_retrieval(
-    dataset: Path = typer.Option(Path("evals/airflow_v1.jsonl"), exists=True),
+    dataset: Path = typer.Option(Path("evals/airflow_v2.jsonl"), exists=True),
     reranker: list[str] = typer.Option(
         ["cross-encoder/ms-marco-MiniLM-L-6-v2"], "--reranker", "-r", help="Cross-encoder models to try (repeatable)"
     ),
@@ -178,7 +178,7 @@ def eval_retrieval(
 @app.command("eval-answers")
 def eval_answers(
     repo: Path = typer.Argument(..., exists=True, file_okay=False, help="Airflow checkout with history"),
-    dataset: Path = typer.Option(Path("evals/airflow_v1.jsonl"), exists=True),
+    dataset: Path = typer.Option(Path("evals/airflow_v2.jsonl"), exists=True),
     limit: int = typer.Option(None, help="Only the first N questions (cheap smoke run)"),
     judge_model: str = typer.Option(None, "--judge", help="claude-code:<model>, anthropic:<model> or ollama:<model>"),
     mode: str = typer.Option("agent", help="agent (LangGraph tool loop) or rag (single-shot baseline)"),

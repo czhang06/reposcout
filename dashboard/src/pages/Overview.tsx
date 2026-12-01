@@ -72,18 +72,18 @@ export default function Overview() {
           <ul className="explain steps">
             <li><b>Fully correct answers are not significantly more common</b> ({fmt.pct(m.fully_correct.rag, 0)} → {fmt.pct(m.fully_correct.agent, 0)},
               CI [{fmt.pts(m.fully_correct.lo)}, {fmt.pts(m.fully_correct.hi)}] pts). The extra answers are mostly partly right.</li>
-            <li><b>Faithfulness may drop</b>: {fmt.pts(m.faithful.diff)} pts, CI [{fmt.pts(m.faithful.lo)}, {fmt.pts(m.faithful.hi)}].
-              Not significant, but it points the wrong way; the verify step checks identifiers, not claims.</li>
+            <li><b>{m.faithful.hi < 0 ? "Faithfulness drops" : "Faithfulness is not better"}</b> ({fmt.pct(m.faithful.rag, 0)} → {fmt.pct(m.faithful.agent, 0)},
+              CI [{fmt.pts(m.faithful.lo)}, {fmt.pts(m.faithful.hi)}] pts); the verify step checks identifiers, not claims.</li>
             <li><b>{(a.agent.cost_per_answer_usd / a.rag.cost_per_answer_usd).toFixed(1)}× the cost</b> ({fmt.usd(a.rag.cost_per_answer_usd)} → {fmt.usd(a.agent.cost_per_answer_usd)} per answer)
               and <b>{(a.agent.p50_latency_ms / a.rag.p50_latency_ms).toFixed(1)}× the latency</b> ({fmt.ms(a.rag.p50_latency_ms)} → {fmt.ms(a.agent.p50_latency_ms)} p50).</li>
-            <li>82 questions and one LLM judge (spot-checked by hand on 10). Small gaps are noise.</li>
+            <li>{meta.n_questions} questions and one LLM judge (spot-checked by hand on 10). Small gaps are noise.</li>
           </ul>
         </div>
       </div>
 
       <div className="muted small section">
         Airflow <code>{meta.commit_short}</code> · {meta.index.chunks.toLocaleString()} chunks ({meta.index.code_chunks.toLocaleString()} code,{" "}
-        {meta.index.doc_chunks.toLocaleString()} doc) + {meta.index.prs} PRs · questions from fixes merged {fmt.date(meta.date_range?.[0])} to {fmt.date(meta.date_range?.[1])} ·
+        {meta.index.doc_chunks.toLocaleString()} doc) + {meta.index.prs.toLocaleString()} PRs · questions from fixes merged {fmt.date(meta.date_range?.[0])} to {fmt.date(meta.date_range?.[1])} ·
         judge {meta.judge} · exported {fmt.time(meta.generated_at)}.
       </div>
     </Page>

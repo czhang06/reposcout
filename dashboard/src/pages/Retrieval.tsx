@@ -18,11 +18,18 @@ export default function RetrievalPage() {
   const f = (v: number) => (isRate(metric) ? fmt.pct(v, 1) : v.toFixed(3));
   const color = (k: string) => (k === data.default ? AGENT : "var(--muted)");
   const n = data.configs[0]?.[seg].n ?? 0;
+  const cmp = (b: string, c: string) => data.comparisons.find((x) => x.baseline === b && x.candidate === c && x.metric === "mrr@10");
+  /** How the candidate compares (or, with `rev`, how the reranker compares with hybrid), from its 95% interval. */
+  const verdict = (x: { lo: number; hi: number } | undefined, rev = false) =>
+    !x ? "was not compared with" : x.lo > 0 ? (rev ? "beats" : "clearly beats") : x.hi < 0 ? (rev ? "is clearly worse than" : "loses to") : "ties with";
+  const p50 = (k: string) => data.configs.find((c) => c.key === k)?.latency_ms.p50 ?? 0;
+  const slow = ["rerank_minilm", "rerank_bge"].map((k) => Math.round(p50(k) / Math.max(p50("hybrid"), 1))).sort((a, b) => a - b).map(String);
 
   return (
     <Page title="Retrieval"
           lede={<>Does search find the files the real fix changed? File-level metrics over the top chunks for {data.configs[0]?.all.n} questions,
-            on an index of {data.meta.index} ({data.meta.embedder}, {data.meta.candidates} candidates per retriever).</>}>
+            searching {Array.isArray(data.meta.sources) ? `${data.meta.sources.join(" and ")} chunks only` : `an index of ${data.meta.index}`}{" "}
+            ({data.meta.embedder}, {data.meta.candidates} candidates per retriever).</>}>
       <div className="toolbar">
         <div className="chips">
           {METRICS.map(([k, l]) => <button key={k} className={`chip ${metric === k ? "on" : ""}`} onClick={() => setMetric(k)}>{l}</button>)}
@@ -51,7 +58,7 @@ export default function RetrievalPage() {
             key: c.key, label: label(c.key), v: c.latency_ms.p50, color: color(c.key),
             detail: <div className="muted">p50 {fmt.ms(c.latency_ms.p50)} · p95 {fmt.ms(c.latency_ms.p95)}</div>,
           }))} f={fmt.ms} log label="milliseconds" />
-          <div className="muted small">BM25 alone runs in under a millisecond; the cross-encoders add one to six seconds.</div>
+          <div className="muted small">BM25 alone takes about a millisecond; each cross-encoder adds over a second per query on CPU.</div>
         </div>
       </div>
 
@@ -73,9 +80,10 @@ export default function RetrievalPage() {
       </div>
 
       <div className="notice section">
-        <b>Decision: hybrid, no reranker.</b> Hybrid beats vector only (MRR clearly, recall@5 at the edge of its interval). Against BM25 only,
-        and for either reranker against hybrid, every interval contains 0: with 82 questions those gaps are noise, and the rerankers
-        cost 80–450× the latency. Revisit with a larger eval set and a GPU.
+        <b>Decision: hybrid, no reranker.</b> On MRR@10, hybrid {verdict(cmp("vector", "hybrid"))} vector only and{" "}
+        {verdict(cmp("bm25", "hybrid"))} BM25 only; the MiniLM reranker {verdict(cmp("hybrid", "rerank_minilm"), true)} hybrid and the bge
+        reranker {verdict(cmp("hybrid", "rerank_bge"), true)} it (95% intervals, {data.configs[0]?.all.n} questions). The rerankers also cost{" "}
+        {slow.join("–")}× the latency.
       </div>
 
       <div className="card">

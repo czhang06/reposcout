@@ -7,10 +7,10 @@ questions with `file:line` citations that link to GitHub at the indexed commit.
 RAG with confidence intervals, and every question with both answers and the judge's reasoning.
 
 **Status: week 3 of 5.** Ingestion of code, docs and merged PRs; hybrid search (vector +
-BM25 with reciprocal rank fusion); an 82-question eval set built from real Airflow
+BM25 with reciprocal rank fusion); a 300-question eval set built from real Airflow
 fixes, with a retrieval ablation and paired-bootstrap significance tests; a LangGraph
 agent that searches, reads and cites the code, with a citation-checking step and
-guardrails. On all 82 questions, the agent beats single-shot RAG on correctness and on
+guardrails. On all 300 questions, the agent beats single-shot RAG on correctness and on
 finding the right file, with significance tested by paired bootstrap (results below).
 
 For a step-by-step guide to the whole pipeline (indexing, answering, evaluating, and hand-checking the evals), see [docs/WORKFLOW.md](docs/WORKFLOW.md).
@@ -22,20 +22,22 @@ py -3.12 -m venv .venv
 .venv/Scripts/pip install -e ".[local,dev]"
 cp .env.example .env            # add ANTHROPIC_API_KEY to use `ask`
 
-# Index a sparse checkout of Airflow (models package + core docs)
+# Small index: a sparse checkout of Airflow (models package + core docs), as in eval set v1
 git clone --depth 1 --filter=blob:none --sparse https://github.com/apache/airflow.git data/airflow
 git -C data/airflow sparse-checkout set airflow-core/src/airflow/models airflow-core/docs/core-concepts
 reposcout ingest data/airflow
 
 git -C data/airflow fetch --filter=blob:none --shallow-since=2025-06-01 origin main
 reposcout ingest-prs data/airflow -p airflow-core/src/airflow/models -p airflow-core/docs/core-concepts
+# Full index for eval set v2 (16 airflow-core packages) + both answer evals in one go:
+#   REPOSCOUT_ANTHROPIC_KEY=... scripts/run_answer_evals.sh
 
 reposcout search "How are task instance notes loaded when clearing task instances?"
 reposcout ask "What happens when a DagRun state is updated?"          # single-shot RAG
 reposcout agent "What happens when a DagRun state is updated?" --trace  # LangGraph agent
 uvicorn reposcout.api:app --reload      # POST /ask or POST /agent {"question": "..."}
 
-reposcout eval-retrieval                 # retrieval ablation -> results/
+reposcout eval-retrieval -s code -s doc  # retrieval ablation on evals/airflow_v2.jsonl -> results/
 reposcout eval-answers data/airflow --limit 10             # agent, LLM-judged (see "Judging")
 reposcout eval-answers data/airflow --limit 10 --mode rag  # single-shot baseline
 reposcout export                         # results/ -> dashboard/public/data/*.json
@@ -96,39 +98,47 @@ Postgres + pgvector instead of the local index: `docker compose up -d db`, then 
 
 ## Evaluation
 
-**Dataset** (`evals/airflow_v1.jsonl`, built by `evals/build_v1.py`): 82 questions,
-one per merged Airflow bug fix since June 2025 that changed 1–3 files in
-`airflow/models/`. Commits that only changed types, typos or comments are left out.
-Each question describes the behavior without naming the file; 24 of the 82 mention a
-code symbol. The gold evidence is the set of files the fix changed, read from
-`git show`, so it isn't anyone's judgment. Questions were drafted by Claude from commit
-titles and are meant to be spot-checked by hand.
+**Dataset** (`evals/airflow_v2.jsonl`, built by `evals/build_v2.py`): 300 questions, one
+per merged Airflow bug fix since June 2025 that changed 1–3 source files across the
+scheduler, models, serialization, Dag processing, executors, timetables, utils and the
+REST and Execution APIs. It keeps the 82 questions of v1 (`evals/airflow_v1.jsonl`,
+fixes in `airflow/models/` only) unchanged and adds 218, a seeded random sample of the
+301 fixes left after dropping test-only, typo, typing, import, metric, UI-only and
+refactor commits. Each question describes the behavior without naming the file; 82 of
+the 300 mention a code symbol. The gold evidence is the set of files the fix changed,
+read from `git show`, so it isn't anyone's judgment. Questions were drafted by Claude
+from each fix's title and PR description.
 
 **No leakage**: retrieval hides any PR merged on or after the question's date, so a
-question can never retrieve its own fix. A check over all 82 questions finds 0 leaked PRs.
+question can never retrieve its own fix. All 300 fix PRs are in the index, and a check
+finds 0 of them visible to their own question.
 
-**Retrieval ablation** (file-level; index of 2,559 code and doc chunks; CPU):
+**Retrieval ablation** (file-level; code and doc chunks only, 6,190 of them; CPU; files
+in `results/retrieval-20261201-*`):
 
 | Retrieval | Recall@5 | Recall@10 | Hit@5 | MRR@10 | p50 latency |
 |---|---|---|---|---|---|
-| vector only | 63.0% | 77.6% | 68.3% | 0.501 | 11 ms |
-| BM25 only | 70.5% | 85.4% | 76.8% | 0.617 | <1 ms |
-| **vector + BM25 (RRF)** | **70.9%** | 82.5% | 74.4% | 0.613 | 13 ms |
-| + rerank, MiniLM-L6 | 73.6% | 84.8% | 79.3% | 0.566 | 1,045 ms |
-| + rerank, bge-reranker-base | 73.0% | 82.7% | 79.3% | 0.554 | 5,755 ms |
+| vector only | 64.7% | 72.2% | 69.0% | 0.528 | 137 ms |
+| BM25 only | 63.5% | 74.9% | 68.0% | 0.516 | 1 ms |
+| **vector + BM25 (RRF)** | **70.6%** | **78.0%** | **75.0%** | **0.589** | 135 ms |
+| + rerank, MiniLM-L6 | 65.9% | 76.4% | 70.3% | 0.480 | 1,476 ms |
+| + rerank, bge-reranker-base | 65.2% | 78.3% | 70.3% | 0.454 | 8,377 ms |
 
 **Which differences are real** (paired bootstrap over questions, 10,000 resamples,
 `src/reposcout/evals/compare.py`):
-- Hybrid vs vector only: recall@5 +7.9 pts, 95% CI [+0.0, +15.9]; MRR +0.112, CI
-  [+0.062, +0.166]. A real improvement.
-- Hybrid vs BM25 only, and either reranker vs hybrid: every interval contains 0. With
-  82 questions these gaps are noise, and the rerankers cost 80–450× the latency.
-- **Decision:** default to hybrid with no reranker. Revisit with a larger eval set
-  and a GPU.
+- Hybrid vs vector only: recall@5 +5.9 pts, 95% CI [+2.2, +9.7]; MRR +0.061 [+0.028, +0.094].
+- Hybrid vs BM25 only: recall@5 +7.1 pts [+3.2, +11.1]; MRR +0.073 [+0.035, +0.110].
+- Both rerankers are worse than hybrid: MiniLM recall@5 −4.6 pts [−8.9, −0.4], MRR
+  −0.109 [−0.146, −0.071]; bge recall@5 −5.3 pts [−9.7, −0.9], MRR −0.135 [−0.178, −0.092].
+  Off-the-shelf cross-encoders trained on web search rank Airflow code worse than fusion,
+  and cost 11–60× the latency.
+- **Decision:** default to hybrid with no reranker.
 
-Adding the 701 PRs to the index changes hybrid recall@5 from 71.5% to 69.3% (within
-noise). On 39 of the 82 questions, PRs take 1–5 of the top 8 results. The agent
-searches PRs with a separate tool (`search_prs`), so they don't compete with code.
+On v1 (82 questions, models package only) hybrid beat vector only but tied BM25 and the
+rerankers; with 300 questions every one of those gaps is clear of noise.
+
+The agent searches PRs with a separate tool (`search_prs`); for RAG and the agent the
+index also holds 2,066 merged PRs.
 
 **Judging answers** (`src/reposcout/evals/answers.py`): an LLM judge grades each answer
 against the real fix (PR title, description and files changed) for correctness (0–2),
@@ -142,25 +152,30 @@ faithfulness to its cited sources, and abstention. There are two backends:
 Generating the answers is the system under test, so it always uses
 `REPOSCOUT_CHAT_MODEL`: Haiku through the API, or `ollama:<model>` for free.
 
-**Agent vs single-shot RAG** (82 questions; both answer with Claude Haiku 5.5 over
+**Agent vs single-shot RAG** (300 questions; both answer with Claude Haiku 5.5 over
 the same hybrid index; Claude Sonnet judge through Claude Code; paired bootstrap with
-10,000 resamples via `reposcout compare-answers`; files in `results/answers-*.json`):
+10,000 resamples via `reposcout compare-answers`; files in `results/answers-20261201-*`):
 
 | Metric | RAG | Agent | Difference [95% CI] |
 |---|---|---|---|
-| Mean correctness (0–2) | 1.24 | 1.40 | **+0.16 [+0.01, +0.32]** |
-| Cited a file the real fix changed | 82% | 95% | **+13 pts [+6, +22]** |
-| Abstained ("sources don't say") | 27% | 11% | **−16 pts [−26, −7]** |
-| Fully correct (score 2) | 48% | 50% | +2 pts [−9, +13] |
-| Faithful to cited sources | 95% | 88% | −7 pts [−16, +1] |
-| p50 latency | 5.0 s | 9.9 s | |
-| Cost per answer | $0.0010 | $0.0045 | |
+| Mean correctness (0–2) | 1.10 | 1.25 | **+0.15 [+0.07, +0.23]** |
+| Cited a file the real fix changed | 79% | 90% | **+11 pts [+7, +15]** |
+| Abstained ("sources don't say") | 32% | 18% | **−14 pts [−20, −9]** |
+| Fully correct (score 2) | 40% | 44% | +4 pts [−1, +9] |
+| Faithful to cited sources | 88% | 87% | −1 pt [−6, +4] |
+| p50 latency | 5.1 s | 9.4 s | |
+| Cost per answer | $0.0010 | $0.0041 | |
 
-Agent behavior: 4.1 tool calls per question on average; 2% of questions hit the tool
-budget; 12% ended with a citation issue the verify step could not get fixed.
+Per question, the agent's grade is higher on 69, the same on 195 and lower on 36.
+Agent behavior: 3.9 tool calls per question on average; 2% of questions hit the tool
+budget; 11% ended with a citation issue the verify step could not get fixed.
+
+The 218 new questions are harder than v1's 82 (mean correctness on them is 1.01 for RAG
+and 1.17 for the agent, against 1.33 and 1.49 on the v1 subset), so the overall
+numbers are lower than on v1 while the gap between agent and RAG holds.
 
 **Is the judge right?** I graded the agent's answers on a seeded random sample of 10
-questions myself, against each fix's diff, without seeing the judge's grades
+v1 questions myself, against each fix's diff, without seeing the judge's grades
 (`reposcout review`). The judge matched my grade exactly on **8 of 10** and was
 within one point on **all 10**. The two disagreements went in opposite directions
 (one higher, one lower), so there's no sign of a lenient or harsh bias. All 10
@@ -170,13 +185,14 @@ Wilson interval for 8/10 is roughly 49–94%. Labels are in `evals/spot_check_v1
 
 What this shows:
 - **The agent finds the right code more often and answers more questions.** That
-  costs 4.5× the money and 2× the latency.
-- **It does not yet produce more fully correct answers.** The extra answers are mostly
-  partly right.
-- **Faithfulness may drop.** The −7 pts is not significant, but it points the wrong way.
-  Of the 10 answers the judge marked unfaithful, the verify step flagged only 1. It
-  catches invented identifiers and bad citation ids, not wrong claims about what the
-  code does. Checking claims against their cited sources is the next thing to add.
+  costs about 4× the money and 2× the latency.
+- **It does not yet produce significantly more fully correct answers** (+4 pts, interval
+  touches 0). The extra answers are mostly partly right.
+- **Faithfulness is the same** (88% vs 87%). On v1 the agent looked 7 pts less faithful;
+  with 300 questions that gap is gone. The verify step still flags only 3 of the 38 agent
+  answers the judge marked unfaithful: it catches invented identifiers and bad citation
+  ids, not wrong claims about what the code does. Checking claims against their cited
+  sources is the next thing to add.
 
 **Bugs found while running this eval, all fixed:**
 - `read_file` output was cut to 1,800 characters, so the agent saw about 45 of the
@@ -199,13 +215,15 @@ traces in `results/traces/` (gitignored); the export includes them only when the
 
 ## Indexing measurements
 
-Sample: Airflow `d099acc`, models package and core-concepts docs. 2,559 chunks
-(1,081 code, 1,478 doc).
+Sample: Airflow `d099acc`, the 16 airflow-core packages the eval covers plus the
+core-concepts docs (sparse checkout in cone mode, see `scripts/run_answer_evals.sh`).
+6,190 chunks (4,742 code, 1,448 doc) and 2,066 merged PRs.
 
 | Step | Result |
 |---|---|
-| Chunking | 0.2 s |
-| Embedding, bge-small, CPU | 198 s |
+| Chunking | 0.8 s |
+| Embedding code and docs, bge-small, CPU (4 cores) | 450 s |
+| Embedding 2,066 PRs | 114 s |
 | Re-ingest with no changes | 0 chunks re-embedded |
 
 ## Roadmap
