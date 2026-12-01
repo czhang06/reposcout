@@ -104,7 +104,7 @@ def _retrieval(root: Path, dataset: str) -> tuple[dict, dict]:
     data = _read_json(path)
     configs, per_q = [], {}
     for r in data["results"]:
-        name = r["config"].split(" [")[0]  # drop a " [code, doc]" source filter suffix
+        name = re.sub(r" \[[^\]]*\]", "", r["config"])  # drop a " [code, doc]" source filter
         key, label = CONFIGS.get(name, (name, name))
         configs.append({"key": key, "label": label, "config": r["config"],
                         **{seg: {k: r[seg][k] for k in ["n", *RETRIEVAL_METRICS]} for seg in ("all", "with_symbol", "no_symbol")},
