@@ -81,9 +81,9 @@ def test_v1_still_exports(data_v1):
 def test_traces_match_any_eval_set(tmp_path):
     tdir = tmp_path / "results" / "traces"
     tdir.mkdir(parents=True)
-    for name in ("20261114-124536-v1-001", "20261201-093000-v2-017", "notes"):
+    for name in ("20261114-124536-v1-001", "20261201-093000-v2-017", "20261224-150000-pd-042", "notes"):
         (tdir / f"{name}.json").write_text("{}", encoding="utf-8")
-    assert sorted(_traces(tmp_path)) == ["v1-001", "v2-017"]
+    assert sorted(_traces(tmp_path)) == ["pd-042", "v1-001", "v2-017"]
 
 
 def test_wilson():
