@@ -98,3 +98,11 @@ Times are ET, Dec 24 2026.
 | Hybrid beats vector-only, +5.9 pts recall@5 | −1.3 pts [−4.7, +2.0] | not replicated |
 | Rerankers worse at 11–62× latency | MRR −0.06/−0.05 (significant), recall unchanged, 11–72× | partly replicated |
 | Agent beats single-shot RAG (citation, correctness) at ~4× cost | not run (API key refused in cloud) | not tested yet |
+12. **5:20 PM — Unblocked; full run started.** Charles turned on the setting that lets
+    cloud sessions use API keys from other organizations, and a pilot session he started
+    measured **$0.087 for 20 questions (both modes), projected $1.31 for 300**, well under
+    the $15 budget. That session's results weren't committed (it was waiting on Charles),
+    so a new worker reruns the pilot (about $0.09 again, so roughly $1.40 in all) to satisfy
+    the runner's budget guard, then the full 300, and commits results plus the dashboard's
+    pandas data. Pilot readout (20 newest questions, not a random draw): mean correctness
+    RAG 0.80, agent 1.40.
