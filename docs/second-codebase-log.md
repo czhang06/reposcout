@@ -62,3 +62,15 @@ Times are ET, Dec 24 2026.
    after I check the pilot's cost against the $15 budget. The pilot is the first 20
    questions in file order (the newest fixes), not a random draw; it's for measuring
    cost, and the full run reuses its answers through the checkpoints.
+9. **3:42 PM — Answer evals blocked; $0 spent.** The worker built its index, then every
+   authenticated call to the Claude API returned 403 "Access restricted by network
+   policy" (an unauthenticated call gets 401, so the host is reachable). Cloud sessions
+   now refuse API keys that belong to a different organization than the session's own,
+   and a Claude Console key counts as one, even Charles's. The same key worked here on
+   Dec 1 for the Airflow v2 run, so the protection is newer than that run. It is a
+   security setting, so I did not look for a way around it and did not try other keys.
+   No answers were generated, so no API money was spent. The fix is Charles's call:
+   run `scripts/run_pandas_evals.sh 20` (pilot) and then `scripts/run_pandas_evals.sh`
+   on his own machine, where the key and the signed-in `claude` CLI both work.
+   Everything that doesn't call the API (retrieval ablation, leakage check, dataset,
+   dashboard support) continues here.
