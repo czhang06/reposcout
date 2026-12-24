@@ -14,3 +14,37 @@ Times are ET, Dec 24 2026.
    names. With the defaults every prompt is byte-for-byte unchanged (tested), so the
    Airflow results are untouched. RAG citation links now use `REPOSCOUT_GITHUB_REPO`
    instead of a hardcoded `apache/airflow` (links only; scores don't use them).
+
+2. **2:30 PM — Codebase: pandas-dev/pandas.** Compared pydantic and pandas (cloned both).
+   pydantic: 55 source files and only ~300 loosely matching fix commits since its v2
+   rewrite, likely ~230 after dropping non-behavioral ones. pandas: 304 non-test `.py`
+   source files and **1,201** merged fixes since July 2024 whose title starts with `BUG:`
+   or `REGR:` and that changed 1–3 non-test `.py` files. pandas labels fixes itself, so the
+   questions can be a seeded random sample with no judgment calls about what counts as a
+   bug fix, and it is a data-analysis library: unrelated to Airflow in domain and style.
+   BSD-3 license, squash-merged PRs with `(#NNNNN)` titles like Airflow, so PR ingestion
+   works unchanged. httpx (too few fixes), scikit-learn (fine, but no fix-labelling
+   convention) and Prefect (same domain as Airflow) were not picked.
+3. **2:30 PM — Leakage: pandas' release notes stay out of the index.**
+   `doc/source/whatsnew/*.rst` lists every fix ("Bug in X where Y"). Indexed at HEAD, it
+   would hand each question its own answer regardless of the PR date filter, so the index
+   takes `doc/source/user_guide/` and `doc/source/getting_started/` but not `whatsnew/`.
+   Airflow's index had no changelog in it, so this keeps the two comparable.
+4. **2:45 PM — Question set: 300 questions, `evals/pandas_v2.jsonl`.** Same rules as v2,
+   written down in `evals/build_pandas_v2.py`: `BUG:`/`REGR:` commits on main since
+   2024-07-01 with a PR number that changed 1–3 non-test source files under `pandas/`,
+   all `.py` (fixes that also change Cython or C files are left out, because those files
+   aren't indexed, so their gold evidence would be incomplete) and all present at the
+   indexed commit `cf335f5` (pandas main, Dec 24 2026). 1,118 fixes qualify; a seeded
+   random sample (`random.Random(2026)`) picks 300. Gold files come from `git show`.
+   Questions were drafted by four parallel Claude subagents from each fix's title and PR
+   description with v2's style rules (ask about the behavior, never name the file), then
+   I read all 300 against their titles. One was rewritten: "BUG: fix to #62205" gave the
+   drafter nothing to go on, so I read the diff (json_normalize ignored `record_prefix`
+   without a `record_path`). Public API names in questions (`boxplot`, `quantile`) were
+   kept, as v2 kept Airflow API names.
+5. **2:45 PM — Index scope.** `pandas/` without `pandas/tests/` (304 `.py` files) plus
+   `doc/source/user_guide` and `doc/source/getting_started`, at `cf335f5`, in its own
+   index directory (`REPOSCOUT_INDEX_DIR=data/index-pandas`). Merged PRs since
+   2024-06-01 that touched those paths are indexed for the agent's `search_prs`, as for
+   Airflow. Cython (`.pyx`) and C files aren't indexed by RepoScout, as before.
