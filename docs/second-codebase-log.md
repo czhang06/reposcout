@@ -86,3 +86,15 @@ Times are ET, Dec 24 2026.
     `apply` or `astype` that appear in hundreds of pandas functions, so exact-token
     matching discriminates less than Airflow's rarer identifiers; BM25 alone is 6 pts
     below vector here, against 1 pt on Airflow.
+11. **4:55 PM — Wrap-up.** PR #3 opened (not merged). resume-kit updated
+    (`projects/reposcout.md`, `sources/reposcout-resume-notes.md` section 8) and pushed as
+    `status: reposcout second-codebase eval`. Total API spend: **$0**. Open item: the pandas
+    answer evals, which need to run outside cloud sessions (`scripts/run_pandas_evals.sh 20`,
+    then without `20`).
+
+## Summary
+| Finding (Airflow v2) | pandas | Verdict |
+|---|---|---|
+| Hybrid beats vector-only, +5.9 pts recall@5 | −1.3 pts [−4.7, +2.0] | not replicated |
+| Rerankers worse at 11–62× latency | MRR −0.06/−0.05 (significant), recall unchanged, 11–72× | partly replicated |
+| Agent beats single-shot RAG (citation, correctness) at ~4× cost | not run (API key refused in cloud) | not tested yet |
