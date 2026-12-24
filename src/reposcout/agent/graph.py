@@ -26,10 +26,12 @@ from typing import Annotated, Any, TypedDict
 from langchain_core.language_models.chat_models import BaseChatModel
 from langchain_core.messages import AIMessage, AnyMessage, HumanMessage, SystemMessage, ToolMessage
 from langchain_core.tools import StructuredTool
+from pydantic import BaseModel, Field, create_model
 from langgraph.graph import END, START, StateGraph
 from langgraph.graph.message import add_messages
 
 from reposcout.agent.tools import TOOL_SPECS, SourceRegistry, ToolError, Toolbox
+from reposcout.project import localize
 from reposcout.config import cost_usd
 from reposcout.llm import message_text, token_usage
 
@@ -139,7 +141,20 @@ def _lc_tools() -> list[StructuredTool]:
     def _unused(**_: Any) -> str:  # pragma: no cover - never called
         raise RuntimeError("tools run in the graph's tools node")
 
-    return [StructuredTool.from_function(_unused, name=n, description=d, args_schema=s) for n, (s, d) in TOOL_SPECS.items()]
+    return [StructuredTool.from_function(_unused, name=n, description=localize(d), args_schema=_localized_schema(s))
+            for n, (s, d) in TOOL_SPECS.items()]
+
+
+def _localized_schema(schema: type[BaseModel]) -> type[BaseModel]:
+    """The tool's argument model, with project names in field descriptions localized.
+
+    Only the schema the model sees changes; calls are still validated with the original.
+    """
+    overrides = {}
+    for name, f in schema.model_fields.items():
+        if f.description and localize(f.description) != f.description:
+            overrides[name] = (f.annotation, Field(default=f.default, description=localize(f.description)))
+    return create_model(schema.__name__, __base__=schema, **overrides) if overrides else schema
 
 
 class RepoAgent:
@@ -159,7 +174,7 @@ class RepoAgent:
 
     def build(self, toolbox: Toolbox, trace: list[dict], t0: float):
         b = self.budget
-        system = SystemMessage(SYSTEM_PROMPT.format(max_rounds=b.max_rounds))
+        system = SystemMessage(localize(SYSTEM_PROMPT.format(max_rounds=b.max_rounds)))
 
         def log(node: str, **kw):
             trace.append({"t_ms": round((time.perf_counter() - t0) * 1000, 1), "node": node, **kw})

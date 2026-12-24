@@ -33,6 +33,7 @@ from langchain_core.messages import HumanMessage, SystemMessage
 from pydantic import BaseModel, Field
 
 from reposcout.config import cost_usd
+from reposcout.project import localize
 from reposcout.rag import answer_question, format_sources
 from reposcout.retrieval.retriever import RetrievalConfig, Retriever
 
@@ -96,7 +97,7 @@ class LangChainJudge:
     def grade(self, question: str, reference: str, sources: str, answer: str) -> tuple[Verdict, float]:
         structured = self._llm.with_structured_output(Verdict, method="json_schema", include_raw=True)
         out = structured.invoke(
-            [SystemMessage(JUDGE_PROMPT), HumanMessage(_judge_message(question, reference, sources, answer))]
+            [SystemMessage(localize(JUDGE_PROMPT)), HumanMessage(_judge_message(question, reference, sources, answer))]
         )
         if out.get("parsing_error") or out.get("parsed") is None:
             raise RuntimeError(f"judge output did not parse: {out.get('parsing_error')}")
@@ -136,7 +137,7 @@ class ClaudeCodeJudge:
         return [
             self._resolve_binary(), "-p", "--output-format", "json", "--model", self.model,
             "--tools", "", "--strict-mcp-config", "--no-session-persistence",
-            "--system-prompt", JUDGE_PROMPT, "--json-schema", self._schema,
+            "--system-prompt", localize(JUDGE_PROMPT), "--json-schema", self._schema,
         ]
 
     @staticmethod
@@ -210,11 +211,12 @@ class Answered:
 Answerer = Callable[[dict], Answered]
 
 
-def rag_answerer(retriever: Retriever, cfg: RetrievalConfig, llm: BaseChatModel, llm_model: str, k: int = 8) -> Answerer:
+def rag_answerer(retriever: Retriever, cfg: RetrievalConfig, llm: BaseChatModel, llm_model: str, k: int = 8,
+                 repo: str = "apache/airflow") -> Answerer:
     """The single-shot RAG baseline: retrieve top-k once, answer once."""
 
     def answer(q: dict) -> Answered:
-        a = answer_question(q["question"], retriever, llm, llm_model, k, cfg=replace(cfg, before_date=q.get("date")))
+        a = answer_question(q["question"], retriever, llm, llm_model, k, repo=repo, cfg=replace(cfg, before_date=q.get("date")))
         return Answered(a.answer, format_sources(a.retrieved), [c.location.split(":")[0] for c in a.citations],
                         len(a.invalid_citations), a.cost_usd, a.retrieve_ms + a.generate_ms)
 

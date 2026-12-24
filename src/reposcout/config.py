@@ -31,6 +31,10 @@ class Settings(BaseSettings):
     rerank_candidates: int = 30
 
     github_repo: str = "apache/airflow"  # for citation links
+    # The codebase the prompts name (see reposcout/project.py). Defaults: Airflow.
+    project_name: str = "Apache Airflow"
+    project_short: str = "Airflow"
+    example_path: str = "airflow-core/src/airflow/models/dagrun.py"
 
     # Answer-eval judge: "claude-code:<model>" runs the Claude Code CLI on a Claude
     # subscription (no API key); "anthropic:<model>" or "ollama:<model>" use LangChain.
