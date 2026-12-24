@@ -48,3 +48,17 @@ Times are ET, Dec 24 2026.
    index directory (`REPOSCOUT_INDEX_DIR=data/index-pandas`). Merged PRs since
    2024-06-01 that touched those paths are indexed for the agent's `search_prs`, as for
    Airflow. Cython (`.pyx`) and C files aren't indexed by RepoScout, as before.
+6. **3:25 PM — pandas index built:** 10,524 chunks (9,251 code, 1,273 doc) plus 4,438
+   merged PRs; embedding took 820 s on 4 CPU cores (Airflow: 6,190 chunks, 450 s).
+   **Leakage check (same as v2): all 300 fix PRs are in the index and 0 are visible to
+   their own question.**
+7. **3:25 PM — Retrieval ablation includes both rerankers.** They run locally on CPU and
+   cost no API money, so the brief's budget condition is met. Same configs, candidates
+   (30) and code+doc filter as the Airflow v2 ablation; results in `results/v2-pandas/`.
+8. **3:25 PM — Answer evals run in a separate cloud session.** This session can't see
+   the API key (the environment strips `ANTHROPIC_API_KEY`; the key is stored as
+   `REPOSCOUT_ANTHROPIC_KEY`, which only fresh sessions load), so a worker session runs
+   `scripts/run_pandas_evals.sh`: the 20-question pilot first, then the full run only
+   after I check the pilot's cost against the $15 budget. The pilot is the first 20
+   questions in file order (the newest fixes), not a random draw; it's for measuring
+   cost, and the full run reuses its answers through the checkpoints.
