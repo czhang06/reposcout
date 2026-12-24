@@ -1,5 +1,5 @@
 import { Grade, Loading, Page, Tile } from "../components";
-import { go, useData } from "../lib";
+import { go, useData, link, codebase } from "../lib";
 import type { Judge as J } from "../types";
 
 export default function Judge() {
@@ -10,7 +10,8 @@ export default function Judge() {
     <Page title="Is the judge right?"
           lede={<>I graded the agent's answers on a seeded random sample of {j.n} questions{j.dataset === "airflow_v1" ? " from the original 82 (eval set v1)" : ""} myself (<code>reposcout review --n {j.n} --seed {j.seed}</code>),
             against each fix's diff, without seeing the judge's grades. I also checked each question was fair: answerable, not leaking the answer,
-            and with the right gold files.</>}>
+            and with the right gold files.{codebase() ? <> This hand check covers the Airflow questions only; the {codebase()} answers were
+            graded by the same judge without a separate hand check.</> : null}</>}>
       <div className="grid g4">
         <Tile label="Exact agreement" value={`${j.exact}/${j.graded}`} sub={`95% Wilson interval ≈ ${Math.round(lo * 100)}–${Math.round(hi * 100)}%`} />
         <Tile label="Within one point" value={`${j.within_one}/${j.graded}`} sub="on the 0–2 scale" />
@@ -26,7 +27,7 @@ export default function Judge() {
                 const same = r.human === r.judge;
                 return (
                   <tr key={r.id} className="link" onClick={() => go(`q/${r.id}`)}>
-                    <td className="mono small idcol"><a href={`#/q/${r.id}`} onClick={(e) => e.stopPropagation()}>{r.id}</a></td>
+                    <td className="mono small idcol"><a href={link(`q/${r.id}`)} onClick={(e) => e.stopPropagation()}>{r.id}</a></td>
                     <td className="qtext">{r.question}</td>
                     <td className="num"><Grade g={r.human} /></td>
                     <td className="num"><Grade g={r.judge} /></td>

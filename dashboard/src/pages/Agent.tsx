@@ -1,6 +1,6 @@
 import { CIRows, DotStrip, HBars, StackBars } from "../charts";
 import { Legend, Loading, Page, Tile } from "../components";
-import { AGENT, GRADE, GRADE_NAME, RAG, fmt, go, useData } from "../lib";
+import { AGENT, GRADE, GRADE_NAME, RAG, codebase, fmt, go, useData } from "../lib";
 import type { Answers, Question } from "../types";
 import { ptsAxis, rateRows } from "./Overview";
 
@@ -107,7 +107,7 @@ export default function Agent() {
             {stops.map(([k, v]) => <tr key={k}><td>{STOP[k] ?? k}</td><td className="num">{v}</td><td className="num muted">{fmt.pct(v / a.n, 0)}</td></tr>)}
           </tbody></table>
         </div>
-        <div className="card">
+        {!codebase() && <div className="card">
           <h2>Bugs found while running this eval <span className="muted small">(all fixed)</span></h2>
           <ul className="explain steps">{BUGS.map((b, i) => <li key={i}>{b}</li>)}</ul>
           <div className="notice" style={{ marginTop: 16, marginBottom: 0 }}>
@@ -116,7 +116,7 @@ export default function Agent() {
             It catches invented identifiers and bad citation ids, not wrong claims about what the code does. Checking claims against their
             cited sources is next.
           </div>
-        </div>
+        </div>}
       </div>
       <div className="muted small section">Sources: <code>results/{a.sources.rag}</code> (RAG), <code>results/{a.sources.agent}</code> (agent).</div>
     </Page>

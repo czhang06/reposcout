@@ -1,5 +1,5 @@
 export type Meta = {
-  generated_at: string; repo_url: string; airflow_url: string; commit: string; commit_short: string;
+  generated_at: string; repo_url: string; airflow_url: string; codebase?: string; source_url?: string; commit: string; commit_short: string;
   n_questions: number; n_with_symbol: number; date_range: [string, string] | null;
   index: { chunks: number; code_chunks: number; doc_chunks: number; prs: number; embed_seconds: number };
   embedder: string; answer_model: string; judge: string; traces_matched: number;

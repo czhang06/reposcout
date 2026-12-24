@@ -1,6 +1,6 @@
 import { CIRows, type CIRow } from "../charts";
 import { Loading, Page, Tile } from "../components";
-import { AGENT, ciText, fmt, useData } from "../lib";
+import { AGENT, ciText, fmt, useData, link } from "../lib";
 import type { Answers, Meta, Retrieval } from "../types";
 
 const SHORT: Record<string, string> = {
@@ -17,6 +17,9 @@ export function rateRows(a: Answers): CIRow[] {
 }
 export const ptsAxis = (v: number) => fmt.pts(v);
 
+/** The codebase's short name, e.g. "Airflow". */
+const short = (m: Meta) => (m.codebase ?? "Apache Airflow").replace(/^Apache /, "");
+
 export default function Overview() {
   const meta = useData<Meta>("meta").data;
   const ans = useData<Answers>("answers");
@@ -30,9 +33,9 @@ export default function Overview() {
 
   return (
     <Page title="RepoScout"
-          lede={<>Agentic RAG over the Apache Airflow codebase, docs and merged PRs. It answers developer questions with{" "}
+          lede={<>Agentic RAG over the {meta.codebase ?? "Apache Airflow"} codebase, docs and merged PRs. It answers developer questions with{" "}
             <code>file:line</code> citations that link to GitHub at the indexed commit, and it is measured on{" "}
-            {meta.n_questions} questions built from real Airflow bug fixes.</>}>
+            {meta.n_questions} questions built from real {short(meta)} bug fixes.</>}>
       <div className="grid g4">
         <Tile label="Mean correctness (0–2)" value={<>{fmt.n(corr.rag, 2)} → {fmt.n(corr.agent, 2)}</>}
               sub={<>Agent vs single-shot RAG: {ciText(corr, (v) => fmt.signed(v, 2))}, 95% CI</>} />
@@ -47,7 +50,7 @@ export default function Overview() {
       <div className="card section">
         <div className="cardhead">
           <h2>Agent vs single-shot RAG</h2>
-          <a className="muted small" href="#/agent">Details →</a>
+          <a className="muted small" href={link("agent")}>Details →</a>
         </div>
         <CIRows rows={rateRows(a)} f={ptsAxis} label="Agent minus RAG, percentage points (filled dot = interval excludes 0)" />
         <div className="muted small">
@@ -82,7 +85,7 @@ export default function Overview() {
       </div>
 
       <div className="muted small section">
-        Airflow <code>{meta.commit_short}</code> · {meta.index.chunks.toLocaleString()} chunks ({meta.index.code_chunks.toLocaleString()} code,{" "}
+        {short(meta)} <code>{meta.commit_short}</code> · {meta.index.chunks.toLocaleString()} chunks ({meta.index.code_chunks.toLocaleString()} code,{" "}
         {meta.index.doc_chunks.toLocaleString()} doc) + {meta.index.prs.toLocaleString()} PRs · questions from fixes merged {fmt.date(meta.date_range?.[0])} to {fmt.date(meta.date_range?.[1])} ·
         judge {meta.judge} · exported {fmt.time(meta.generated_at)}.
       </div>
