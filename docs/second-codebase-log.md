@@ -74,3 +74,15 @@ Times are ET, Dec 24 2026.
    on his own machine, where the key and the signed-in `claude` CLI both work.
    Everything that doesn't call the API (retrieval ablation, leakage check, dataset,
    dashboard support) continues here.
+10. **4:40 PM — Retrieval results (pandas, 300 questions, code + doc chunks).**
+    `results/v2-pandas/retrieval-20261224-204046.*`. Vector only 70.1% recall@5 / 0.612
+    MRR@10; BM25 only 64.2% / 0.558; hybrid 68.8% / 0.604; MiniLM rerank 68.4% / 0.543;
+    bge rerank 69.2% / 0.550. Paired bootstrap, 10,000 resamples: hybrid vs vector only
+    recall@5 −1.3 pts [−4.7, +2.0], MRR −0.008 [−0.044, +0.029] (a tie, so the Airflow
+    gain does **not** replicate); hybrid vs BM25 only +4.6 pts [+0.3, +8.9]; rerankers vs
+    hybrid recall@5 −0.4 [−4.5, +3.6] and +0.4 [−3.7, +4.6] (no change), MRR −0.061
+    [−0.099, −0.023] and −0.053 [−0.095, −0.011] (worse), at 11× and 72× hybrid's p50
+    latency. A guess at why, not tested: pandas questions name API words like `merge`,
+    `apply` or `astype` that appear in hundreds of pandas functions, so exact-token
+    matching discriminates less than Airflow's rarer identifiers; BM25 alone is 6 pts
+    below vector here, against 1 pt on Airflow.
