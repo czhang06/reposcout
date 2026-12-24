@@ -8,7 +8,7 @@ export default function Judge() {
   const [lo, hi] = j.wilson_exact;
   return (
     <Page title="Is the judge right?"
-          lede={<>I graded the agent's answers on a seeded random sample of {j.n} questions myself (<code>reposcout review --n {j.n} --seed {j.seed}</code>),
+          lede={<>I graded the agent's answers on a seeded random sample of {j.n} questions{j.dataset === "airflow_v1" ? " from the original 82 (eval set v1)" : ""} myself (<code>reposcout review --n {j.n} --seed {j.seed}</code>),
             against each fix's diff, without seeing the judge's grades. I also checked each question was fair: answerable, not leaking the answer,
             and with the right gold files.</>}>
       <div className="grid g4">
