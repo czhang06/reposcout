@@ -1,0 +1,160 @@
+{
+ "question": "Why do NumPy reduction functions give wrong results or fail when applied to PyArrow-backed arrays?",
+ "answer": "NumPy reductions on PyArrow-backed arrays go through pandas' `ArrowExtensionArray.__array_ufunc__`, and the path taken depends on the Arrow type. The sources show the routing, but they do not document a single cause for wrong results or errors.\n\n**Dispatch path**\n\n- `ArrowExtensionArray` defines `__array_ufunc__`, which is where NumPy ufunc calls on these arrays are handled [S1]. The sources do not show which NumPy calls reach this method.\n- For integer or floating Arrow types (when `is_nan_na()` is false), the method first checks for `NotImplemented` results from the `dispatch_where_only_ufunc` step and then runs `ops.disallow_datetimelike_logical_ufunc`. It then tries `maybe_dispatch_ufunc_to_dunder_op` and the `out` handling. Only when `method == \"reduce\"` does it call `dispatch_reduction_ufunc` [S1].\n- If that path returns `NotImplemented`, the fallback converts the array with `to_numpy(na_value=np.nan)`, runs the ufunc, and re-masks the result with `pa.array(..., mask=...)` [S1][S11]. Missing values therefore become NaN before the ufunc runs.\n- Other Arrow types skip that branch and go to `ExtensionArray.__array_ufunc__` [S11][S4]. That base method also calls `disallow_datetimelike_logical_ufunc` and then `default_array_ufunc`, and its comment says the fallback \"np.asarray()s the values: M8/m8 survive to be truth-tested, the rest flatten to object\" [S4]. Object-dtype handling is a plausible source of surprising results or errors for non-numeric types, but the sources do not confirm this for any specific case.\n- Results from NumPy are re-wrapped only when `type(self) is ArrowExtensionArray`. The code then calls `_from_sequence(result)`, which excludes `ArrowStringArray` [S11].\n\n**Related fix**\n\n- PR #72592, \"fix np.all/np.any on PyArrow-backed arrays\", changes `pandas/core/arrays/arrow/array.py` and adds tests in `test_reductions.py` [S9]. The PR text in the search result does not describe what was broken.\n\n**Not shown in the sources**\n\n- The specific inputs that give wrong values or errors.\n- Whether the object-dtype fallback is the cause of any particular reported bug.\n\nThe next step would be to read the tests added in #72592 or search for the related issue.",
+ "citations": [
+  {
+   "sid": "S1",
+   "location": "pandas/core/arrays/arrow/array.py:1285-1351",
+   "url": "https://github.com/pandas-dev/pandas/blob/cf335f519551a2c0aaa6b05d0ff032b955b0d57c/pandas/core/arrays/arrow/array.py#L1285-L1351",
+   "kind": "code",
+   "path": "pandas/core/arrays/arrow/array.py"
+  },
+  {
+   "sid": "S11",
+   "location": "pandas/core/arrays/arrow/array.py:1320-1365",
+   "url": "https://github.com/pandas-dev/pandas/blob/cf335f519551a2c0aaa6b05d0ff032b955b0d57c/pandas/core/arrays/arrow/array.py#L1320-L1365",
+   "kind": "code",
+   "path": "pandas/core/arrays/arrow/array.py"
+  },
+  {
+   "sid": "S4",
+   "location": "pandas/core/arrays/base.py:3183-3217",
+   "url": "https://github.com/pandas-dev/pandas/blob/cf335f519551a2c0aaa6b05d0ff032b955b0d57c/pandas/core/arrays/base.py#L3183-L3217",
+   "kind": "code",
+   "path": "pandas/core/arrays/base.py"
+  },
+  {
+   "sid": "S9",
+   "location": "PR #72592",
+   "url": "https://github.com/pandas-dev/pandas/pull/72592",
+   "kind": "pr",
+   "path": "pr/72592"
+  }
+ ],
+ "issues": [],
+ "rounds": 2,
+ "tool_calls": 3,
+ "tools_used": [
+  "search_code",
+  "search_prs",
+  "read_file"
+ ],
+ "input_tokens": 26281,
+ "output_tokens": 4715,
+ "cost_usd": 0.004985600000000001,
+ "latency_ms": 22661.097942000026,
+ "stop_reason": "answered",
+ "trace": [
+  {
+   "t_ms": 1225.8,
+   "node": "agent",
+   "ms": 1221,
+   "input_tokens": 1585,
+   "output_tokens": 178,
+   "tool_calls": [
+    {
+     "name": "search_code",
+     "args": {
+      "query": "numpy reduction ufunc on ArrowExtensionArray __array_ufunc__ reduce"
+     }
+    },
+    {
+     "name": "search_prs",
+     "args": {
+      "query": "numpy sum on pyarrow backed array wrong result or error"
+     }
+    }
+   ]
+  },
+  {
+   "t_ms": 1893.3,
+   "node": "tool",
+   "tool": "search_code",
+   "args": {
+    "query": "numpy reduction ufunc on ArrowExtensionArray __array_ufunc__ reduce"
+   },
+   "results": 5,
+   "error": null,
+   "ms": 666.9
+  },
+  {
+   "t_ms": 2025.1,
+   "node": "tool",
+   "tool": "search_prs",
+   "args": {
+    "query": "numpy sum on pyarrow backed array wrong result or error"
+   },
+   "results": 5,
+   "error": null,
+   "ms": 131.8
+  },
+  {
+   "t_ms": 3088.8,
+   "node": "agent",
+   "ms": 1063,
+   "input_tokens": 6105,
+   "output_tokens": 172,
+   "tool_calls": [
+    {
+     "name": "read_file",
+     "args": {
+      "path": "pandas/core/arrays/arrow/array.py",
+      "start_line": 1320,
+      "end_line": 1365
+     }
+    }
+   ]
+  },
+  {
+   "t_ms": 3091.1,
+   "node": "tool",
+   "tool": "read_file",
+   "args": {
+    "path": "pandas/core/arrays/arrow/array.py",
+    "start_line": 1320,
+    "end_line": 1365
+   },
+   "results": 1,
+   "error": null,
+   "ms": 1.7
+  },
+  {
+   "t_ms": 10258.8,
+   "node": "agent",
+   "ms": 7167,
+   "input_tokens": 6952,
+   "output_tokens": 1404,
+   "tool_calls": []
+  },
+  {
+   "t_ms": 16045.9,
+   "node": "claim_check",
+   "ms": 5786,
+   "input_tokens": 2982,
+   "output_tokens": 1401,
+   "unsupported": 2,
+   "skipped": null
+  },
+  {
+   "t_ms": 16045.9,
+   "node": "verify",
+   "issues": [
+    "unsupported claim: \"it first tries `dispatch_reduction_ufunc` [S1]\" (S1): S1 shows the branch first tries `maybe_dispatch_ufunc_to_dunder_op` and the `out` dispatch, and calls `dispatch_reduction_ufunc` only when `method == \"reduce\"`, after those.",
+    "unsupported claim: \"`np.add.reduce`-style calls go to `ArrowExtensionArray.__array_ufunc__`\" (S1): S1 defines `__array_ufunc__` and handles `method == \"reduce\"`, but no cited source mentions `np.add` or says which ufunc calls are routed there."
+   ]
+  },
+  {
+   "t_ms": 22660.1,
+   "node": "agent",
+   "ms": 6614,
+   "input_tokens": 8657,
+   "output_tokens": 1560,
+   "tool_calls": []
+  },
+  {
+   "t_ms": 22660.9,
+   "node": "verify",
+   "issues": []
+  }
+ ]
+}

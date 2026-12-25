@@ -30,6 +30,10 @@ class Settings(BaseSettings):
     rerank_model: str | None = None
     rerank_candidates: int = 30
 
+    # Agent verify step: also ask the model whether each claim follows from the sources
+    # it cites (agent/claims.py). Off by default; the published runs were made without it.
+    claim_check: bool = False
+
     github_repo: str = "apache/airflow"  # for citation links
     # The codebase the prompts name (see reposcout/project.py). Defaults: Airflow.
     project_name: str = "Apache Airflow"

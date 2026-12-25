@@ -8,14 +8,17 @@ import time
 from dataclasses import asdict, replace
 from pathlib import Path
 
+from reposcout.agent.claims import ClaimChecker
 from reposcout.agent.graph import AgentResult, Budget, RepoAgent
 from reposcout.agent.tools import SourceRegistry, Toolbox
 from reposcout.llm import get_chat_model, model_name
 from reposcout.retrieval.retriever import build_retriever
 
 
-def make_agent(settings, budget: Budget | None = None) -> RepoAgent:
-    return RepoAgent(get_chat_model(settings.chat_model, settings.max_answer_tokens), model_name(settings.chat_model), budget)
+def make_agent(settings, budget: Budget | None = None, claim_check: bool | None = None) -> RepoAgent:
+    llm = get_chat_model(settings.chat_model, settings.max_answer_tokens)
+    on = settings.claim_check if claim_check is None else claim_check
+    return RepoAgent(llm, model_name(settings.chat_model), budget, ClaimChecker(llm) if on else None)
 
 
 class ToolboxFactory:

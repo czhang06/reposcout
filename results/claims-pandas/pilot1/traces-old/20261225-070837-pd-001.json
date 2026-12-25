@@ -1,0 +1,130 @@
+{
+ "question": "Why does the .dt accessor on an Arrow-backed duration Series expose datetime attributes like year, while a timestamp Series exposes duration attributes?",
+ "answer": "The `.dt` accessor is chosen by the Series dtype, so a duration Series gets the duration accessor and a timestamp Series gets the datetime accessor. The premise that a duration Series exposes datetime attributes like `year` does not match the code.\n\n- `CombinedDatetimelikeProperties.__new__` dispatches on dtype. Arrow timestamps (`data.dtype.kind == \"M\"`) get `ArrowDatetimeProperties`, and Arrow durations (`data.dtype.kind == \"m\"`) get `ArrowTimedeltaProperties` [S7].\n- `ArrowTimedeltaProperties` is decorated with `delegate_names` against `TimedeltaArray._datetimelike_ops` and `TimedeltaArray._datetimelike_methods`, delegating to `ArrowExtensionArray` [S2]. It also defines a `components` property that returns the duration breakdown [S2].\n- The duration component accessors such as `_dt_days` and `_dt_seconds` are only valid for duration data. `_duration_unit` raises `AttributeError` for non-duration Arrow types, such as `timestamp[pyarrow]`, so int64 timestamp data is not silently treated as a duration [S1].\n- The Arrow component getter `_dt_components` returns `days`, `hours`, `minutes`, `seconds`, `milliseconds`, `microseconds` and `nanoseconds` [S4].\n- For a missing attribute, `ArrowTemporalProperties._delegate_property_get` raises `NotImplementedError` with the message \"dt.<name> is not supported\" for that dtype [S5].\n\nI did not find where the Arrow datetime accessor's attribute list is defined, so I can't confirm the exact `year`-style attributes it exposes. I also did not check the full contents of `TimedeltaArray._datetimelike_ops`. The sources show the dispatch and guards, not the complete attribute lists.",
+ "citations": [
+  {
+   "sid": "S7",
+   "location": "pandas/core/indexes/accessors.py:947-981",
+   "url": "https://github.com/pandas-dev/pandas/blob/cf335f519551a2c0aaa6b05d0ff032b955b0d57c/pandas/core/indexes/accessors.py#L947-L981",
+   "kind": "code",
+   "path": "pandas/core/indexes/accessors.py"
+  },
+  {
+   "sid": "S2",
+   "location": "pandas/core/indexes/accessors.py:315-354",
+   "url": "https://github.com/pandas-dev/pandas/blob/cf335f519551a2c0aaa6b05d0ff032b955b0d57c/pandas/core/indexes/accessors.py#L315-L354",
+   "kind": "code",
+   "path": "pandas/core/indexes/accessors.py"
+  },
+  {
+   "sid": "S1",
+   "location": "pandas/core/arrays/arrow/array.py:4720-4733",
+   "url": "https://github.com/pandas-dev/pandas/blob/cf335f519551a2c0aaa6b05d0ff032b955b0d57c/pandas/core/arrays/arrow/array.py#L4720-L4733",
+   "kind": "code",
+   "path": "pandas/core/arrays/arrow/array.py"
+  },
+  {
+   "sid": "S4",
+   "location": "pandas/core/arrays/arrow/array.py:4822-4841",
+   "url": "https://github.com/pandas-dev/pandas/blob/cf335f519551a2c0aaa6b05d0ff032b955b0d57c/pandas/core/arrays/arrow/array.py#L4822-L4841",
+   "kind": "code",
+   "path": "pandas/core/arrays/arrow/array.py"
+  },
+  {
+   "sid": "S5",
+   "location": "pandas/core/indexes/accessors.py:213-263",
+   "url": "https://github.com/pandas-dev/pandas/blob/cf335f519551a2c0aaa6b05d0ff032b955b0d57c/pandas/core/indexes/accessors.py#L213-L263",
+   "kind": "code",
+   "path": "pandas/core/indexes/accessors.py"
+  }
+ ],
+ "issues": [],
+ "rounds": 1,
+ "tool_calls": 2,
+ "tools_used": [
+  "search_code",
+  "search_code"
+ ],
+ "input_tokens": 17200,
+ "output_tokens": 2335,
+ "cost_usd": 0.0028875,
+ "latency_ms": 38033.26907500002,
+ "stop_reason": "answered",
+ "trace": [
+  {
+   "t_ms": 1924.1,
+   "node": "agent",
+   "ms": 1913,
+   "input_tokens": 1600,
+   "output_tokens": 305,
+   "tool_calls": [
+    {
+     "name": "search_code",
+     "args": {
+      "query": "ArrowTemporalProperties dt accessor duration timestamp attributes",
+      "k": 5
+     }
+    },
+    {
+     "name": "search_code",
+     "args": {
+      "query": "CombinedDatetimelikeProperties __new__ accessor timedelta datetime dispatch",
+      "k": 5
+     }
+    }
+   ]
+  },
+  {
+   "t_ms": 28920.6,
+   "node": "tool",
+   "tool": "search_code",
+   "args": {
+    "query": "ArrowTemporalProperties dt accessor duration timestamp attributes",
+    "k": 5
+   },
+   "results": 5,
+   "error": null,
+   "ms": 26995.4
+  },
+  {
+   "t_ms": 29259.1,
+   "node": "tool",
+   "tool": "search_code",
+   "args": {
+    "query": "CombinedDatetimelikeProperties __new__ accessor timedelta datetime dispatch",
+    "k": 5
+   },
+   "results": 5,
+   "error": null,
+   "ms": 338.5
+  },
+  {
+   "t_ms": 33209.2,
+   "node": "agent",
+   "ms": 3949,
+   "input_tokens": 7332,
+   "output_tokens": 832,
+   "tool_calls": []
+  },
+  {
+   "t_ms": 33210.1,
+   "node": "verify",
+   "issues": [
+    "`_dt_<name>` is not in its cited sources (S2)"
+   ]
+  },
+  {
+   "t_ms": 38031.9,
+   "node": "agent",
+   "ms": 4821,
+   "input_tokens": 8268,
+   "output_tokens": 1198,
+   "tool_calls": []
+  },
+  {
+   "t_ms": 38032.9,
+   "node": "verify",
+   "issues": []
+  }
+ ]
+}

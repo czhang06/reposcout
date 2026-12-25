@@ -1,0 +1,228 @@
+{
+ "question": "Why does read_json accept an invalid orient value instead of rejecting it?",
+ "answer": "`read_json` rejects an unknown `orient`. It checks `orient` against a tuple of valid values and raises `ValueError` with the allowed list and the bad value [S14].\n\nThe check is global, not per `typ`. The `read_json` body I read has no orient check that depends on `typ`. Its only orient-specific checks are for `\"table\"` combined with `dtype` or `convert_axes` [S14][S2]. The docs say a Series accepts only `'split'`, `'records'` and `'index'`, while a DataFrame also accepts `'columns'`, `'values'` and `'table'` [S3].\n\nI could not confirm what happens with a DataFrame-only orient and `typ=\"series\"`, such as `orient=\"columns\"`. The start of `JsonReader.__init__` checks `engine` and `chunksize` [S15], but the rest of that method is truncated, and I did not read it. The sources therefore do not show whether that combination is rejected later. If it is not, `SeriesParser._parse` handles it: it special-cases only `\"split\"`, and every other orient falls through to `Series(data)` [S11]. That fall-through is the only part of the behavior the sources show.",
+ "citations": [
+  {
+   "sid": "S14",
+   "location": "pandas/io/json/_json.py:949-1000",
+   "url": "https://github.com/pandas-dev/pandas/blob/cf335f519551a2c0aaa6b05d0ff032b955b0d57c/pandas/io/json/_json.py#L949-L1000",
+   "kind": "code",
+   "path": "pandas/io/json/_json.py"
+  },
+  {
+   "sid": "S2",
+   "location": "pandas/io/json/_json.py:999-1044",
+   "url": "https://github.com/pandas-dev/pandas/blob/cf335f519551a2c0aaa6b05d0ff032b955b0d57c/pandas/io/json/_json.py#L999-L1044",
+   "kind": "code",
+   "path": "pandas/io/json/_json.py"
+  },
+  {
+   "sid": "S3",
+   "location": "pandas/io/json/_json.py:699-757",
+   "url": "https://github.com/pandas-dev/pandas/blob/cf335f519551a2c0aaa6b05d0ff032b955b0d57c/pandas/io/json/_json.py#L699-L757",
+   "kind": "code",
+   "path": "pandas/io/json/_json.py"
+  },
+  {
+   "sid": "S15",
+   "location": "pandas/io/json/_json.py:1146-1222",
+   "url": "https://github.com/pandas-dev/pandas/blob/cf335f519551a2c0aaa6b05d0ff032b955b0d57c/pandas/io/json/_json.py#L1146-L1222",
+   "kind": "code",
+   "path": "pandas/io/json/_json.py"
+  },
+  {
+   "sid": "S11",
+   "location": "pandas/io/json/_json.py:1792-1811",
+   "url": "https://github.com/pandas-dev/pandas/blob/cf335f519551a2c0aaa6b05d0ff032b955b0d57c/pandas/io/json/_json.py#L1792-L1811",
+   "kind": "code",
+   "path": "pandas/io/json/_json.py"
+  }
+ ],
+ "issues": [],
+ "rounds": 4,
+ "tool_calls": 5,
+ "tools_used": [
+  "search_code",
+  "search_code",
+  "search_code",
+  "read_file",
+  "search_code"
+ ],
+ "input_tokens": 53395,
+ "output_tokens": 3163,
+ "cost_usd": 0.006921,
+ "latency_ms": 16899.345132999995,
+ "stop_reason": "answered",
+ "trace": [
+  {
+   "t_ms": 1389.1,
+   "node": "agent",
+   "ms": 1383,
+   "input_tokens": 1573,
+   "output_tokens": 213,
+   "tool_calls": [
+    {
+     "name": "search_code",
+     "args": {
+      "query": "read_json orient validation invalid orient",
+      "k": 5
+     }
+    },
+    {
+     "name": "search_code",
+     "args": {
+      "query": "FrameParser orient _parse_no_numpy _parse_numpy",
+      "k": 5
+     }
+    }
+   ]
+  },
+  {
+   "t_ms": 1420.0,
+   "node": "tool",
+   "tool": "search_code",
+   "args": {
+    "query": "read_json orient validation invalid orient",
+    "k": 5
+   },
+   "results": 5,
+   "error": null,
+   "ms": 29.9
+  },
+  {
+   "t_ms": 1463.9,
+   "node": "tool",
+   "tool": "search_code",
+   "args": {
+    "query": "FrameParser orient _parse_no_numpy _parse_numpy",
+    "k": 5
+   },
+   "results": 5,
+   "error": null,
+   "ms": 43.9
+  },
+  {
+   "t_ms": 2927.3,
+   "node": "agent",
+   "ms": 1463,
+   "input_tokens": 7725,
+   "output_tokens": 258,
+   "tool_calls": [
+    {
+     "name": "search_code",
+     "args": {
+      "query": "SeriesParser _parse orient else branch",
+      "k": 3
+     }
+    }
+   ]
+  },
+  {
+   "t_ms": 2952.5,
+   "node": "tool",
+   "tool": "search_code",
+   "args": {
+    "query": "SeriesParser _parse orient else branch",
+    "k": 3
+   },
+   "results": 3,
+   "error": null,
+   "ms": 24.7
+  },
+  {
+   "t_ms": 6450.3,
+   "node": "agent",
+   "ms": 3497,
+   "input_tokens": 8663,
+   "output_tokens": 623,
+   "tool_calls": []
+  },
+  {
+   "t_ms": 10976.9,
+   "node": "claim_check",
+   "ms": 4526,
+   "input_tokens": 2411,
+   "output_tokens": 996,
+   "unsupported": 1,
+   "skipped": null
+  },
+  {
+   "t_ms": 10976.9,
+   "node": "verify",
+   "issues": [
+    "unsupported claim: \"So `typ=\"series\"` with, say, `orient=\"columns\"` is not rejected by the top-level check\" (S1): S1 shows only that `\"columns\"` is in the global `valid_orients` tuple. The excerpt is truncated and shows no typ-specific check either way, so the absence of rejection is not established."
+   ]
+  },
+  {
+   "t_ms": 12606.9,
+   "node": "agent",
+   "ms": 1629,
+   "input_tokens": 9481,
+   "output_tokens": 294,
+   "tool_calls": [
+    {
+     "name": "read_file",
+     "args": {
+      "path": "pandas/io/json/_json.py",
+      "start_line": 949,
+      "end_line": 1000
+     }
+    }
+   ]
+  },
+  {
+   "t_ms": 12608.8,
+   "node": "tool",
+   "tool": "read_file",
+   "args": {
+    "path": "pandas/io/json/_json.py",
+    "start_line": 949,
+    "end_line": 1000
+   },
+   "results": 1,
+   "error": null,
+   "ms": 1.3
+  },
+  {
+   "t_ms": 13863.5,
+   "node": "agent",
+   "ms": 1254,
+   "input_tokens": 10618,
+   "output_tokens": 199,
+   "tool_calls": [
+    {
+     "name": "search_code",
+     "args": {
+      "query": "JsonReader __init__ validate orient typ series allowed",
+      "k": 3
+     }
+    }
+   ]
+  },
+  {
+   "t_ms": 13886.7,
+   "node": "tool",
+   "tool": "search_code",
+   "args": {
+    "query": "JsonReader __init__ validate orient typ series allowed",
+    "k": 3
+   },
+   "results": 3,
+   "error": null,
+   "ms": 22.6
+  },
+  {
+   "t_ms": 16898.4,
+   "node": "agent",
+   "ms": 3011,
+   "input_tokens": 12924,
+   "output_tokens": 580,
+   "tool_calls": []
+  },
+  {
+   "t_ms": 16899.1,
+   "node": "verify",
+   "issues": []
+  }
+ ]
+}

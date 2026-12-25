@@ -38,3 +38,4 @@ Thumbs.db
 # Eval run logs
 results/*.log
 results/**/*.log
+results/**/*.attempts

@@ -1,0 +1,200 @@
+{
+ "question": "What happens when I assign a three-dimensional or higher NumPy array to a column with DataFrame.__setitem__?",
+ "answer": "A three-dimensional (or higher) NumPy array raises `ValueError: Expected a 1D array, got an array with shape ...`.\n\nThe path:\n\n- `DataFrame.__setitem__` sends a plain string key with an ndarray value to the final `else` branch, which calls `self._set_item(key, value)` [S10].\n- `_sanitize_column` calls `sanitize_array(value, self.index, copy=True, allow_2d=True)` [S6]. `sanitize_array` passes the array to `_sanitize_ndim` [S8]. For an ndarray with `result.ndim > 1` and `allow_2d` set, `_sanitize_ndim` returns the result without reshaping it [S1]. So the 3D array is not rejected at this stage.\n- For a new column, `_set_item_mgr` calls `self._mgr.insert(...)` [S11]. `BlockManager.insert` raises `ValueError(\"Expected a 1D array, got an array with shape ...\")` when `value.ndim > 2`, tagged GH#53366 [S12].\n- For an existing column, `_set_item_mgr` calls `_iset_item_mgr` [S11][S14], which calls `BlockManager.iset` [S14]. `iset` raises the same error when `value.ndim > 2` [S19].\n\nA 2D array behaves differently. `insert` transposes it and raises the same error only if the transposed array has more than one row, that is, the original has more than one column [S12]. A 2D array with one column is accepted.\n\nI did not read the body of `DataFrame._set_item`, so the link from `_set_item` to `_sanitize_column` and `_set_item_mgr` is inferred from the call sites above. To assign the data, reshape it to 1D, or to a single column in 2D, before assigning.",
+ "citations": [
+  {
+   "sid": "S10",
+   "location": "pandas/core/frame.py:4828-4847",
+   "url": "https://github.com/pandas-dev/pandas/blob/cf335f519551a2c0aaa6b05d0ff032b955b0d57c/pandas/core/frame.py#L4828-L4847",
+   "kind": "code",
+   "path": "pandas/core/frame.py"
+  },
+  {
+   "sid": "S6",
+   "location": "pandas/core/frame.py:6676-6701",
+   "url": "https://github.com/pandas-dev/pandas/blob/cf335f519551a2c0aaa6b05d0ff032b955b0d57c/pandas/core/frame.py#L6676-L6701",
+   "kind": "code",
+   "path": "pandas/core/frame.py"
+  },
+  {
+   "sid": "S8",
+   "location": "pandas/core/construction.py:750-804",
+   "url": "https://github.com/pandas-dev/pandas/blob/cf335f519551a2c0aaa6b05d0ff032b955b0d57c/pandas/core/construction.py#L750-L804",
+   "kind": "code",
+   "path": "pandas/core/construction.py"
+  },
+  {
+   "sid": "S1",
+   "location": "pandas/core/construction.py:834-875",
+   "url": "https://github.com/pandas-dev/pandas/blob/cf335f519551a2c0aaa6b05d0ff032b955b0d57c/pandas/core/construction.py#L834-L875",
+   "kind": "code",
+   "path": "pandas/core/construction.py"
+  },
+  {
+   "sid": "S11",
+   "location": "pandas/core/frame.py:5051-5081",
+   "url": "https://github.com/pandas-dev/pandas/blob/cf335f519551a2c0aaa6b05d0ff032b955b0d57c/pandas/core/frame.py#L5051-L5081",
+   "kind": "code",
+   "path": "pandas/core/frame.py"
+  },
+  {
+   "sid": "S12",
+   "location": "pandas/core/internals/managers.py:1609-1669",
+   "url": "https://github.com/pandas-dev/pandas/blob/cf335f519551a2c0aaa6b05d0ff032b955b0d57c/pandas/core/internals/managers.py#L1609-L1669",
+   "kind": "code",
+   "path": "pandas/core/internals/managers.py"
+  },
+  {
+   "sid": "S14",
+   "location": "pandas/core/frame.py:5041-5049",
+   "url": "https://github.com/pandas-dev/pandas/blob/cf335f519551a2c0aaa6b05d0ff032b955b0d57c/pandas/core/frame.py#L5041-L5049",
+   "kind": "code",
+   "path": "pandas/core/frame.py"
+  },
+  {
+   "sid": "S19",
+   "location": "pandas/core/internals/managers.py:1314-1373",
+   "url": "https://github.com/pandas-dev/pandas/blob/cf335f519551a2c0aaa6b05d0ff032b955b0d57c/pandas/core/internals/managers.py#L1314-L1373",
+   "kind": "code",
+   "path": "pandas/core/internals/managers.py"
+  }
+ ],
+ "issues": [],
+ "rounds": 2,
+ "tool_calls": 4,
+ "tools_used": [
+  "search_code",
+  "search_code",
+  "search_code",
+  "search_code"
+ ],
+ "input_tokens": 32147,
+ "output_tokens": 2769,
+ "cost_usd": 0.0045992,
+ "latency_ms": 13377.99138799994,
+ "stop_reason": "answered",
+ "trace": [
+  {
+   "t_ms": 1440.9,
+   "node": "agent",
+   "ms": 1436,
+   "input_tokens": 1587,
+   "output_tokens": 251,
+   "tool_calls": [
+    {
+     "name": "search_code",
+     "args": {
+      "query": "Expected a 1D array, got an array with shape",
+      "k": 5
+     }
+    },
+    {
+     "name": "search_code",
+     "args": {
+      "query": "DataFrame __setitem__ ndim greater than 1 array sanitize_array",
+      "k": 5
+     }
+    }
+   ]
+  },
+  {
+   "t_ms": 1476.2,
+   "node": "tool",
+   "tool": "search_code",
+   "args": {
+    "query": "Expected a 1D array, got an array with shape",
+    "k": 5
+   },
+   "results": 5,
+   "error": null,
+   "ms": 34.5
+  },
+  {
+   "t_ms": 1608.8,
+   "node": "tool",
+   "tool": "search_code",
+   "args": {
+    "query": "DataFrame __setitem__ ndim greater than 1 array sanitize_array",
+    "k": 5
+   },
+   "results": 5,
+   "error": null,
+   "ms": 132.6
+  },
+  {
+   "t_ms": 4084.4,
+   "node": "agent",
+   "ms": 2475,
+   "input_tokens": 6568,
+   "output_tokens": 463,
+   "tool_calls": [
+    {
+     "name": "search_code",
+     "args": {
+      "query": "DataFrame _set_item_mgr insert new column block manager ndim check",
+      "k": 5
+     }
+    },
+    {
+     "name": "search_code",
+     "args": {
+      "query": "Wrong number of items passed or Expected 2D array ndim assertion in BlockManager create_block_manager_from_blocks",
+      "k": 5
+     }
+    }
+   ]
+  },
+  {
+   "t_ms": 4113.2,
+   "node": "tool",
+   "tool": "search_code",
+   "args": {
+    "query": "DataFrame _set_item_mgr insert new column block manager ndim check",
+    "k": 5
+   },
+   "results": 5,
+   "error": null,
+   "ms": 28.2
+  },
+  {
+   "t_ms": 4381.4,
+   "node": "tool",
+   "tool": "search_code",
+   "args": {
+    "query": "Wrong number of items passed or Expected 2D array ndim assertion in BlockManager create_block_manager_from_blocks",
+    "k": 5
+   },
+   "results": 5,
+   "error": null,
+   "ms": 268.2
+  },
+  {
+   "t_ms": 8437.0,
+   "node": "agent",
+   "ms": 4055,
+   "input_tokens": 11514,
+   "output_tokens": 860,
+   "tool_calls": []
+  },
+  {
+   "t_ms": 8437.8,
+   "node": "verify",
+   "issues": [
+    "`allow_2d=True` is not in its cited sources (S1)"
+   ]
+  },
+  {
+   "t_ms": 13377.0,
+   "node": "agent",
+   "ms": 4939,
+   "input_tokens": 12478,
+   "output_tokens": 1195,
+   "tool_calls": []
+  },
+  {
+   "t_ms": 13377.8,
+   "node": "verify",
+   "issues": []
+  }
+ ]
+}
