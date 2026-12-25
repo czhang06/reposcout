@@ -67,7 +67,22 @@ and continues from the first unfinished step here.
     the published agent-over-RAG citation gains are, if anything, understated. Kept as is so the
     new runs are scored exactly like their baselines; worth fixing in a separate change.
 
+12. **3:25 AM — Pilot 2 (20 pandas questions, fixed design):** faithful 65% (three plain agent
+    runs on the same questions: 60%, 50%, 60%); correctness 1.15 (plain: 1.35, 1.40, 1.35);
+    abstained 30% (plain 25%); cited a gold file 95% (plain 100%). $0.0067 per answer (plain
+    $0.0044, 1.5x); p50 latency 22 s (plain 12 s); 8/20 still unverified after the retry. Reading
+    the answers whose correctness fell: the agent mostly met the feedback by hedging ("the sources
+    don't show...") rather than finding the missing evidence, which the judge scores as partial
+    or abstaining. So the likely trade is faithfulness for correctness; 20 questions can't size it.
+    **Decision: run the full 300 on both codebases with this design, unchanged**, to measure the
+    trade with real power rather than tune on the eval questions. Projection: pandas $1.87 more
+    (the pilot's 20 are reused), Airflow about $2.00, total spend about $4.10 with the pilots,
+    under the $5.50 stop. Both run in parallel overnight; a watcher kills them past $5.50. No
+    fresh plain baselines (would add $2.40 and pass the cap); comparisons are against the
+    published runs, as planned in decision 6.
+
 ## Spend
 | Step | Questions | API spend |
 |---|---|---|
 | Pilot 1 (stopped, design fixed) | 11 | $0.059 |
+| Pilot 2 | 20 | $0.133 |
