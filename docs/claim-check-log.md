@@ -81,8 +81,71 @@ and continues from the first unfinished step here.
     fresh plain baselines (would add $2.40 and pass the cap); comparisons are against the
     published runs, as planned in decision 6.
 
+13. **5:45 AM — Airflow control run.** The full Airflow comparison showed faithful 87% → 73%
+    (−14 pts [−20, −9]), the opposite of pandas. The published Airflow answers were graded on
+    Dec 1. The pandas baseline was graded today, and the judge (`claude -p` sonnet) can change
+    between those dates. Airflow sources weren't saved, so the old answers can't be re-graded.
+    **Decision: run the plain agent on the first 100 Airflow questions today** ($0.44, total
+    $4.63, under the $5.50 stop) and compare all three on those 100. Result: today's judge gives
+    the plain agent 69%, against 88% published on the same questions (−19 pts [−28, −10]). So the
+    drop was judge drift, not the check. The claim check against today's control: +6 pts
+    [−6, +18], not significant at n=100.
+
+## Results (300 questions each, paired bootstrap, 10,000 resamples)
+Baselines are the published agent runs; * = 95% interval excludes 0.
+
+| Metric | pandas: published → claim check | Airflow: published → claim check |
+|---|---|---|
+| Faithful | 56% → 67%, +11 pts [+4, +18] * | 87% → 73%, −14 pts [−20, −9] * (judge drift, decision 13) |
+| Mean correctness (0–2) | 1.27 → 1.23, −0.04 [−0.10, +0.02] | 1.25 → 1.32, +0.07 [+0.01, +0.13] * |
+| Fully correct | 44% → 39%, −4 pts [−9, 0] | 44% → 47%, +3 pts [−2, +8] |
+| Abstained | 27% → 33%, +6 pts [+1, +10] * | 18% → 24%, +6 pts [+2, +11] * |
+| Cited a gold file | 92% → 93% | 90% → 91% |
+| Faithful among answered | 56% → 66% | 87% → 74% |
+| Cost per answer | $0.0040 → $0.0066 (+$0.0026 [+0.0024, +0.0029]) | $0.0041 → $0.0071 (+$0.0030 [+0.0027, +0.0034]) |
+| p50 latency | 9.9 s → 18.5 s | 9.4 s → 18.0 s |
+| Still unverified after retry | 28 → 95 | 31 → 81 |
+| Hit round budget | 1 → 11 | 5 → 17 |
+
+Airflow same-day control, first 100 questions (decision 13):
+
+| Metric | Published (Dec 1 judge) | Plain agent today | Claim check today | Claim check − control |
+|---|---|---|---|---|
+| Faithful | 88% | 69% | 75% | +6 pts [−6, +18] |
+| Mean correctness | 1.38 | 1.46 | 1.45 | −0.01 [−0.09, +0.07] |
+| Abstained | 10% | 10% | 15% | +5 pts [−1, +12] |
+
+The check flagged unsupported claims in about three quarters of first answers: on pandas,
+225 of 295 (110 claims only, 115 with a citation issue too); on Airflow, 212 of 296. Its reasons
+are mostly specific, such as "S22 only declares the column type; it does not show how the ORM
+encodes values". After one retry, a third of answers are still unverified.
+
+## Verdict
+- **The claim check helps faithfulness on pandas**: +11 pts, significant, judged on the same day
+  as its baseline. That closes most of the pandas gap to RAG (72%). Correctness doesn't move
+  significantly. The agent abstains or hedges a bit more (+6 pts), and costs 1.65x per answer
+  with about twice the latency.
+- **On Airflow the result is inconclusive**: +6 pts [−6, +18] against a same-day control on 100
+  questions. The direction matches pandas. Correctness is unchanged.
+- **The bigger finding is judge drift.** The same judge alias scored the same plain agent 19 pts
+  lower on Airflow faithfulness three weeks later. Faithfulness numbers from different dates
+  aren't comparable, and that includes published Airflow (Dec 1) vs pandas (Dec 25). The
+  published numbers are left unchanged, as the brief requires. Any future comparison needs a
+  same-day baseline, or a pinned judge model id instead of the `sonnet` alias.
+- **Recommendation**: keep the check off by default, but available (`--claim-check`). It is
+  worth turning on where faithfulness matters more than the 1.65x cost and 2x latency. Before
+  any default change, pin the judge model and re-run plain agent vs claim check on both
+  codebases on the same day (about $4.20).
+- **Caveat** (decision 7): the checker targets the same property the judge grades, so part of the
+  gain is agreement with the judge's standard. The extra abstentions show that some of the gain
+  comes from saying less.
+
 ## Spend
 | Step | Questions | API spend |
 |---|---|---|
 | Pilot 1 (stopped, design fixed) | 11 | $0.059 |
 | Pilot 2 | 20 | $0.133 |
+| Full pandas (rest of 300; pilot 2's 20 reused) | 280 | $1.859 |
+| Full Airflow | 300 | $2.137 |
+| Airflow same-day control (plain agent) | 100 | $0.437 |
+| **Total** | | **$4.625** (cap $6, stop at $5.50) |
