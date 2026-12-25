@@ -1,7 +1,7 @@
 import { useMemo } from "react";
 import { Grade, Loading, Page } from "../components";
-import { go, useData, useSessionState } from "../lib";
-import type { Question } from "../types";
+import { go, useData, useSessionState, link } from "../lib";
+import type { Meta, Question } from "../types";
 
 type Filter = "all" | "agent" | "rag" | "tie" | "unfaithful";
 const FILTERS: [Filter, string, (q: Question) => boolean][] = [
@@ -21,6 +21,7 @@ export function outcome(q: Question) {
 
 export default function Questions() {
   const { data, error } = useData<Question[]>("questions");
+  const codebaseName = (useData<Meta>("meta").data?.codebase ?? "Apache Airflow").replace(/^Apache /, "");
   const [filter, setFilter] = useSessionState<Filter>("qs.filter", "all");
   const [q, setQ] = useSessionState("qs.q", "");
   const rows = useMemo(() => {
@@ -33,7 +34,7 @@ export default function Questions() {
 
   return (
     <Page title="Questions"
-          lede={<>All {data.length} eval questions. Each comes from one merged Airflow bug fix; the gold files are the files that fix changed.
+          lede={<>All {data.length} eval questions. Each comes from one merged {codebaseName} bug fix; the gold files are the files that fix changed.
             Open a question to read both answers side by side with the judge's grade and reasoning.</>}>
       <div className="toolbar">
         <div className="chips">
@@ -56,7 +57,7 @@ export default function Questions() {
               <tbody>
                 {rows.map((x) => (
                   <tr key={x.id} className="link" onClick={() => go(`q/${x.id}`)}>
-                    <td className="mono small idcol"><a href={`#/q/${x.id}`} onClick={(e) => e.stopPropagation()}>{x.id}</a></td>
+                    <td className="mono small idcol"><a href={link(`q/${x.id}`)} onClick={(e) => e.stopPropagation()}>{x.id}</a></td>
                     <td className="qtext">{x.question}{!x.agent.faithful && <span className="pill warn">agent unfaithful</span>}</td>
                     <td className="num"><Grade g={x.rag.correctness} /></td>
                     <td className="num"><Grade g={x.agent.correctness} /></td>

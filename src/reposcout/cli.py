@@ -202,7 +202,7 @@ def eval_answers(
 
         retriever, cfg = build_retriever(s, embedder, store)
         answerer = rag_answerer(retriever, cfg, get_chat_model(s.chat_model, s.max_answer_tokens),
-                                model_name(s.chat_model), s.top_k)
+                                model_name(s.chat_model), s.top_k, s.github_repo)
         label = f"rag ({cfg.label}) -> {model_name(s.chat_model)}"
     elif mode == "agent":
         from reposcout.agent.run import ToolboxFactory, make_agent

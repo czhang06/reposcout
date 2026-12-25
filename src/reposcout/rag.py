@@ -13,6 +13,7 @@ from dataclasses import dataclass, field
 from langchain_core.language_models.chat_models import BaseChatModel
 from langchain_core.messages import HumanMessage, SystemMessage
 
+from reposcout.project import localize
 from reposcout.config import cost_usd
 from reposcout.llm import message_text, token_usage
 from reposcout.retrieval.retriever import RetrievalConfig, Retriever
@@ -88,7 +89,7 @@ def answer_question(
     t1 = time.perf_counter()
 
     prompt = f"Sources:\n\n{format_sources(hits)}\n\nQuestion: {question}"
-    reply = llm.invoke([SystemMessage(SYSTEM_PROMPT), HumanMessage(prompt)])
+    reply = llm.invoke([SystemMessage(localize(SYSTEM_PROMPT)), HumanMessage(prompt)])
     t2 = time.perf_counter()
 
     text = message_text(reply)

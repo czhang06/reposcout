@@ -26,6 +26,14 @@ AIRFLOW_URL = "https://github.com/apache/airflow"
 INDEXES = {
     "airflow_v1": {"chunks": 2559, "code_chunks": 1081, "doc_chunks": 1478, "prs": 701, "embed_seconds": 198},
     "airflow_v2": {"chunks": 6190, "code_chunks": 4742, "doc_chunks": 1448, "prs": 2066, "embed_seconds": 450},
+    "pandas_v2": {"chunks": 10524, "code_chunks": 9251, "doc_chunks": 1273, "prs": 4438, "embed_seconds": 820},
+}
+# Where each eval set's results live, and the codebase it asks about.
+DATASETS = {
+    "airflow_v1": {"results": "results", "codebase": "Apache Airflow", "source_url": AIRFLOW_URL},
+    "airflow_v2": {"results": "results", "codebase": "Apache Airflow", "source_url": AIRFLOW_URL},
+    "pandas_v2": {"results": "results/v2-pandas", "codebase": "pandas",
+                  "source_url": "https://github.com/pandas-dev/pandas"},
 }
 DEFAULT_DATASET = "airflow_v2"
 # The hand-graded judge spot check was drawn from v1 and graded v1's agent answers.
@@ -65,8 +73,8 @@ def _questions(root: Path, dataset: str) -> list[dict]:
     return [json.loads(line) for line in text.splitlines() if line.strip()]
 
 
-def _latest(root: Path, pattern: str, pick=lambda d: True) -> Path:
-    for p in sorted((root / "results").glob(pattern), reverse=True):
+def _latest(root: Path, pattern: str, pick=lambda d: True, results: str = "results") -> Path:
+    for p in sorted((root / results).glob(pattern), reverse=True):
         if pick(_read_json(p)):
             return p
     raise FileNotFoundError(f"no {pattern} in {root / 'results'}")
@@ -100,7 +108,7 @@ def wilson(k: int, n: int, z: float = 1.96) -> tuple[float, float]:
 
 
 def _retrieval(root: Path, dataset: str) -> tuple[dict, dict]:
-    path = _latest(root, "retrieval-*.json", _on(dataset))
+    path = _latest(root, "retrieval-*.json", _on(dataset), DATASETS[dataset]["results"])
     data = _read_json(path)
     configs, per_q = [], {}
     for r in data["results"]:
@@ -164,14 +172,14 @@ def _answers(rag: dict, agent: dict, rag_file: str, agent_file: str) -> dict:
     }
 
 
-def _traces(root: Path) -> dict[str, list[dict]]:
+def _traces(root: Path, results: str = "results") -> dict[str, list[dict]]:
     """Agent traces by question id (file names end in -<id>.json); empty when not present."""
     out: dict[str, list[dict]] = {}
-    tdir = root / "results" / "traces"
+    tdir = root / results / "traces"
     if not tdir.is_dir():
         return out
     for p in sorted(tdir.glob("*.json")):
-        m = re.search(r"(v\d+-\d+)$", p.stem)  # trace files end in -<question id>
+        m = re.search(r"((?:v\d+|pd)-\d+)$", p.stem)  # trace files end in -<question id>
         if not m:
             continue
         qid = m.group(1)
@@ -267,10 +275,11 @@ def export(root: Path = Path("."), out: Path | None = None, dataset: str = DEFAU
     out = Path(out) if out else root / "dashboard" / "public" / "data"
     questions = _questions(root, dataset)
     retrieval, hybrid = _retrieval(root, dataset)
-    rag_path = _latest(root, "answers-*.json", _full_run("rag", dataset, len(questions)))
-    agent_path = _latest(root, "answers-*.json", _full_run("agent", dataset, len(questions)))
+    ds = DATASETS[dataset]
+    rag_path = _latest(root, "answers-*.json", _full_run("rag", dataset, len(questions)), ds["results"])
+    agent_path = _latest(root, "answers-*.json", _full_run("agent", dataset, len(questions)), ds["results"])
     rag, agent = _read_json(rag_path)["result"], _read_json(agent_path)["result"]
-    traces = _traces(root)
+    traces = _traces(root, ds["results"])
     qrows, matched = _questions_out(questions, rag, agent, hybrid, traces)
     dates = sorted(q["date"] for q in questions)
     commit = retrieval["meta"].get("commit") or ""
@@ -279,7 +288,9 @@ def export(root: Path = Path("."), out: Path | None = None, dataset: str = DEFAU
         "meta": {
             "generated_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
             "repo_url": REPO_URL,
-            "airflow_url": AIRFLOW_URL,
+            "airflow_url": ds["source_url"],  # the dashboard's links to the codebase (any codebase)
+            "source_url": ds["source_url"],
+            "codebase": ds["codebase"],
             "commit": commit,
             "commit_short": commit[:7],
             "n_questions": len(questions),

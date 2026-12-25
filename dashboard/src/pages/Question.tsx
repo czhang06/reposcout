@@ -1,5 +1,5 @@
 import { Ext, Grade, Loading } from "../components";
-import { airflowCommit, airflowFile, airflowPr, fmt, shortPath, useData } from "../lib";
+import { airflowCommit, airflowFile, airflowPr, fmt, shortPath, useData, link } from "../lib";
 import { Markdown } from "../md";
 import type { AgentRow, AnswerRow, Meta, Question, Step } from "../types";
 import { outcome } from "./Questions";
@@ -61,7 +61,7 @@ export default function QuestionPage({ id }: { id: string }) {
   if (!data || !meta) return <Loading error={error} />;
   const i = data.findIndex((q) => q.id === id);
   const q = data[i];
-  if (!q) return <div className="empty">No question {id}. <a className="link-quiet" href="#/questions">All questions</a></div>;
+  if (!q) return <div className="empty">No question {id}. <a className="link-quiet" href={link("questions")}>All questions</a></div>;
   const base = meta.airflow_url;
   const prev = data[i - 1], next = data[i + 1];
   const ag = q.agent;
@@ -69,10 +69,10 @@ export default function QuestionPage({ id }: { id: string }) {
   return (
     <div className="page detail">
       <div className="crumbs">
-        <a className="back" href="#/questions">← All questions</a>
+        <a className="back" href={link("questions")}>← All questions</a>
         <span className="spacer" />
-        {prev && <a className="back" href={`#/q/${prev.id}`}>← {prev.id}</a>}
-        {next && <a className="back" href={`#/q/${next.id}`}>{next.id} →</a>}
+        {prev && <a className="back" href={link(`q/${prev.id}`)}>← {prev.id}</a>}
+        {next && <a className="back" href={link(`q/${next.id}`)}>{next.id} →</a>}
       </div>
       <div className="muted small mono" style={{ marginTop: 14 }}>{q.id} · {outcome(q)}{q.mentions_symbol ? " · mentions a symbol" : ""}</div>
       <h1 className="qtitle">{q.question}</h1>

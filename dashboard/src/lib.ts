@@ -3,8 +3,23 @@ import { useEffect, useState } from "react";
 const cache = new Map<string, Promise<unknown>>();
 const loaded = new Map<string, unknown>(); // resolved values, so revisiting a page renders at once
 
-/** Fetch one exported JSON snapshot (public/data/<name>.json), cached per session. */
+/** Codebases with their own data folder: "" is Airflow (public/data/), others public/data/<key>/. */
+export const CODEBASES: [string, string][] = [["", "Airflow"], ["pandas", "pandas"]];
+const CODEBASE_KEYS = new Set(CODEBASES.map(([k]) => k).filter(Boolean));
+
+/** The codebase the URL names (#/pandas/overview), or "" for Airflow. */
+export const codebase = () => {
+  const first = window.location.hash.replace(/^#\/?/, "").split(/[/?]/)[0];
+  return CODEBASE_KEYS.has(first) ? first : "";
+};
+
+/** A hash link to a page of the current codebase (or of `cb`). */
+export const link = (path: string, cb = codebase()) => `#/${cb ? `${cb}/` : ""}${path}`;
+
+/** Fetch one exported JSON snapshot (public/data/[<codebase>/]<name>.json), cached per session. */
 export function load<T>(name: string): Promise<T> {
+  const cb = codebase();
+  if (cb && !name.includes("/")) name = `${cb}/${name}`;
   if (!cache.has(name)) {
     cache.set(name, fetch(`data/${name}.json`).then((r) => {
       if (!r.ok) throw new Error(`${name}: HTTP ${r.status}`);
@@ -14,7 +29,9 @@ export function load<T>(name: string): Promise<T> {
   return cache.get(name) as Promise<T>;
 }
 
-export function useData<T>(name: string | null): { data: T | null; error: string | null } {
+export function useData<T>(bare: string | null): { data: T | null; error: string | null } {
+  const cb = codebase();
+  const name = bare && cb ? `${cb}/${bare}` : bare;
   const hit = () => ({ data: (name && (loaded.get(name) as T)) || null, error: null });
   const [state, set] = useState<{ data: T | null; error: string | null }>(hit);
   useEffect(() => {
@@ -31,7 +48,11 @@ export const DEFAULT_PAGE = "overview";
 
 /** Minimal hash router: #/questions, #/q/v1-001 ... (works on any static host, including GitHub Pages). */
 export function useRoute(): string[] {
-  const read = () => (window.location.hash.replace(/^#\/?/, "").split("?")[0] || DEFAULT_PAGE).split("/");
+  const read = () => {
+    const parts = window.location.hash.replace(/^#\/?/, "").split("?")[0].split("/").filter(Boolean);
+    if (parts.length && CODEBASE_KEYS.has(parts[0])) parts.shift();
+    return parts.length ? parts : [DEFAULT_PAGE];
+  };
   const [r, set] = useState(read);
   useEffect(() => {
     // Remember how far down each page you were, so coming back (Back button or tab) lands there.
@@ -68,7 +89,7 @@ export function useRoute(): string[] {
   return r;
 }
 
-export const go = (path: string) => { window.location.hash = `#/${path}`; };
+export const go = (path: string) => { window.location.hash = link(path); };
 
 /** useState that survives leaving the page and coming back (per browser tab). */
 export function useSessionState<T>(key: string, initial: T): [T, (v: T) => void] {
@@ -80,7 +101,7 @@ export function useSessionState<T>(key: string, initial: T): [T, (v: T) => void]
 }
 
 /** Warm the cache for every page's data so switching tabs is instant. */
-export function prefetchAll() {
+export function prefetchAll() {  // for the current codebase
   ["meta", "retrieval", "answers", "questions", "judge"].forEach((n) => load(n).catch(() => undefined));
 }
 
