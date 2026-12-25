@@ -45,7 +45,8 @@ Reply with JSON only, no other text:
 "why": "<what the cited text shows instead, one line>"}]}
 Use an empty list if every claim is supported."""
 
-_SID = re.compile(r"\[(S\d+)\]")
+_BRACKET = re.compile(r"\[([^\]\n]{1,80})\]")
+_ID = re.compile(r"\bS\d+\b")
 _JSON = re.compile(r"\{.*\}", re.S)
 MAX_SOURCE_CHARS = 60_000  # cap on cited text sent to the checker, to bound cost
 
@@ -74,8 +75,13 @@ def parse_unsupported(text: str) -> list[dict] | None:
     return [i for i in items if isinstance(i, dict) and str(i.get("claim", "")).strip()]
 
 
+def cited_ids(text: str) -> list[str]:
+    """Source ids cited in the text, in order: [S3] and also [S3, S4] or [S3][S4]."""
+    return list(dict.fromkeys(i for b in _BRACKET.findall(text) for i in _ID.findall(b)))
+
+
 def cited_sources(answer: str, registry: SourceRegistry) -> str:
-    ids = [s for s in dict.fromkeys(_SID.findall(answer)) if s in registry.sources]
+    ids = [s for s in cited_ids(answer) if s in registry.sources]
     parts, used = [], 0
     for sid in ids:
         src = registry.sources[sid]

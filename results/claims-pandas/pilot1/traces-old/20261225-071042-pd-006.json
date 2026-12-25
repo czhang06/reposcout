@@ -1,0 +1,267 @@
+{
+ "question": "Why do np.all and np.any misbehave on PyArrow-backed arrays?",
+ "answer": "I could not find a source that documents a specific np.all/np.any misbehavior on PyArrow-backed arrays, so I can't say why it happens.\n\nWhat the code shows:\n\n- `ArrowExtensionArray` defines its own `any` and `all` methods. Their overloads take a `skipna` keyword typed `Literal[True]` and return `bool`, or are typed `bool` and return `bool | NAType` [S3][S4][S1][S2]. NumPy's any and all reductions are not ufuncs, so they would reach these methods rather than `__array_ufunc__`. I did not verify that dispatch path in the source.\n- Both methods go through `ArrowExtensionArray._reduce`, which validates the axis and calls `_reduce_calc` [S12]. In `_reduce_pyarrow`, one branch casts duration data to int64 and then runs `pc.not_equal(data_to_cmp, 0)` before reducing [S19]. The excerpt cuts off before showing the condition for that branch, so I can't confirm it is the any/all path.\n- `ArrowStringArray._reduce` has a separate any/all path for string arrays whose NA value is NaN. It computes `pc.not_equal(self._pa_array, \"\")`, and when `skipna` is false it ORs the null mask in with `pc.or_kleene` [S13]. PR #59414 expanded tests and fixed this pyarrow-based implementation [S6].\n- `ArrowExtensionArray.__array_ufunc__` has its own NA handling for integer and floating pyarrow types. A comment in that code describes the `distinguish_nan_and_na` case, where NumPy's default conversion produces object dtype [S5]. PR #65041 fixed numpy ufuncs such as `np.isnan` raising `TypeError` on pyarrow dtypes in that mode [S7]. That PR concerns ufuncs, not any/all.\n\nTo pin this down, I need the symptom: the dtype (such as `int64[pyarrow]`, `bool[pyarrow]`, or `string[pyarrow]`), whether NA values are present, and whether `skipna` or `distinguish_nan_and_na` is set. With that, I can check the matching branch of `_reduce_pyarrow`.",
+ "citations": [
+  {
+   "sid": "S3",
+   "location": "pandas/core/arrays/arrow/array.py:1803-1806",
+   "url": "https://github.com/pandas-dev/pandas/blob/cf335f519551a2c0aaa6b05d0ff032b955b0d57c/pandas/core/arrays/arrow/array.py#L1803-L1806",
+   "kind": "code",
+   "path": "pandas/core/arrays/arrow/array.py"
+  },
+  {
+   "sid": "S4",
+   "location": "pandas/core/arrays/arrow/array.py:1808-1811",
+   "url": "https://github.com/pandas-dev/pandas/blob/cf335f519551a2c0aaa6b05d0ff032b955b0d57c/pandas/core/arrays/arrow/array.py#L1808-L1811",
+   "kind": "code",
+   "path": "pandas/core/arrays/arrow/array.py"
+  },
+  {
+   "sid": "S1",
+   "location": "pandas/core/arrays/arrow/array.py:1888-1891",
+   "url": "https://github.com/pandas-dev/pandas/blob/cf335f519551a2c0aaa6b05d0ff032b955b0d57c/pandas/core/arrays/arrow/array.py#L1888-L1891",
+   "kind": "code",
+   "path": "pandas/core/arrays/arrow/array.py"
+  },
+  {
+   "sid": "S2",
+   "location": "pandas/core/arrays/arrow/array.py:1883-1886",
+   "url": "https://github.com/pandas-dev/pandas/blob/cf335f519551a2c0aaa6b05d0ff032b955b0d57c/pandas/core/arrays/arrow/array.py#L1883-L1886",
+   "kind": "code",
+   "path": "pandas/core/arrays/arrow/array.py"
+  },
+  {
+   "sid": "S12",
+   "location": "pandas/core/arrays/arrow/array.py:3239-3278",
+   "url": "https://github.com/pandas-dev/pandas/blob/cf335f519551a2c0aaa6b05d0ff032b955b0d57c/pandas/core/arrays/arrow/array.py#L3239-L3278",
+   "kind": "code",
+   "path": "pandas/core/arrays/arrow/array.py"
+  },
+  {
+   "sid": "S19",
+   "location": "pandas/core/arrays/arrow/array.py:3111-3170",
+   "url": "https://github.com/pandas-dev/pandas/blob/cf335f519551a2c0aaa6b05d0ff032b955b0d57c/pandas/core/arrays/arrow/array.py#L3111-L3170",
+   "kind": "code",
+   "path": "pandas/core/arrays/arrow/array.py"
+  },
+  {
+   "sid": "S13",
+   "location": "pandas/core/arrays/string_arrow.py:653-687",
+   "url": "https://github.com/pandas-dev/pandas/blob/cf335f519551a2c0aaa6b05d0ff032b955b0d57c/pandas/core/arrays/string_arrow.py#L653-L687",
+   "kind": "code",
+   "path": "pandas/core/arrays/string_arrow.py"
+  },
+  {
+   "sid": "S6",
+   "location": "PR #59414",
+   "url": "https://github.com/pandas-dev/pandas/pull/59414",
+   "kind": "pr",
+   "path": "pr/59414"
+  },
+  {
+   "sid": "S5",
+   "location": "pandas/core/arrays/arrow/array.py:1285-1351",
+   "url": "https://github.com/pandas-dev/pandas/blob/cf335f519551a2c0aaa6b05d0ff032b955b0d57c/pandas/core/arrays/arrow/array.py#L1285-L1351",
+   "kind": "code",
+   "path": "pandas/core/arrays/arrow/array.py"
+  },
+  {
+   "sid": "S7",
+   "location": "PR #65041",
+   "url": "https://github.com/pandas-dev/pandas/pull/65041",
+   "kind": "pr",
+   "path": "pr/65041"
+  }
+ ],
+ "issues": [],
+ "rounds": 3,
+ "tool_calls": 6,
+ "tools_used": [
+  "search_code",
+  "search_prs",
+  "read_file",
+  "search_code",
+  "search_prs",
+  "search_code"
+ ],
+ "input_tokens": 31328,
+ "output_tokens": 3247,
+ "cost_usd": 0.0047563,
+ "latency_ms": 16339.728197,
+ "stop_reason": "answered",
+ "trace": [
+  {
+   "t_ms": 1080.8,
+   "node": "agent",
+   "ms": 1076,
+   "input_tokens": 1576,
+   "output_tokens": 203,
+   "tool_calls": [
+    {
+     "name": "search_code",
+     "args": {
+      "query": "np.all np.any ArrowExtensionArray dispatch",
+      "k": 5
+     }
+    },
+    {
+     "name": "search_prs",
+     "args": {
+      "query": "np.all np.any pyarrow arrays",
+      "k": 5
+     }
+    }
+   ]
+  },
+  {
+   "t_ms": 1116.1,
+   "node": "tool",
+   "tool": "search_code",
+   "args": {
+    "query": "np.all np.any ArrowExtensionArray dispatch",
+    "k": 5
+   },
+   "results": 5,
+   "error": null,
+   "ms": 34.5
+  },
+  {
+   "t_ms": 1243.4,
+   "node": "tool",
+   "tool": "search_prs",
+   "args": {
+    "query": "np.all np.any pyarrow arrays",
+    "k": 5
+   },
+   "results": 5,
+   "error": null,
+   "ms": 127.2
+  },
+  {
+   "t_ms": 2935.3,
+   "node": "agent",
+   "ms": 1691,
+   "input_tokens": 3835,
+   "output_tokens": 322,
+   "tool_calls": [
+    {
+     "name": "read_file",
+     "args": {
+      "path": "pandas/core/arrays/arrow/array.py",
+      "start_line": 1330,
+      "end_line": 1365
+     }
+    },
+    {
+     "name": "search_code",
+     "args": {
+      "query": "ArrowExtensionArray all any reduction implementation skipna keepdims",
+      "k": 5
+     }
+    }
+   ]
+  },
+  {
+   "t_ms": 2937.0,
+   "node": "tool",
+   "tool": "read_file",
+   "args": {
+    "path": "pandas/core/arrays/arrow/array.py",
+    "start_line": 1330,
+    "end_line": 1365
+   },
+   "results": 1,
+   "error": null,
+   "ms": 1.1
+  },
+  {
+   "t_ms": 2954.2,
+   "node": "tool",
+   "tool": "search_code",
+   "args": {
+    "query": "ArrowExtensionArray all any reduction implementation skipna keepdims",
+    "k": 5
+   },
+   "results": 5,
+   "error": null,
+   "ms": 17.3
+  },
+  {
+   "t_ms": 4487.5,
+   "node": "agent",
+   "ms": 1533,
+   "input_tokens": 6240,
+   "output_tokens": 258,
+   "tool_calls": [
+    {
+     "name": "search_prs",
+     "args": {
+      "query": "np.any np.all ArrowExtensionArray bug incorrect result NA",
+      "k": 5
+     }
+    },
+    {
+     "name": "search_code",
+     "args": {
+      "query": "_reduce_calc any all pyarrow skipna min_count",
+      "k": 3
+     }
+    }
+   ]
+  },
+  {
+   "t_ms": 4516.4,
+   "node": "tool",
+   "tool": "search_prs",
+   "args": {
+    "query": "np.any np.all ArrowExtensionArray bug incorrect result NA",
+    "k": 5
+   },
+   "results": 5,
+   "error": null,
+   "ms": 28.0
+  },
+  {
+   "t_ms": 4556.4,
+   "node": "tool",
+   "tool": "search_code",
+   "args": {
+    "query": "_reduce_calc any all pyarrow skipna min_count",
+    "k": 3
+   },
+   "results": 3,
+   "error": null,
+   "ms": 40.0
+  },
+  {
+   "t_ms": 9346.1,
+   "node": "agent",
+   "ms": 4789,
+   "input_tokens": 9285,
+   "output_tokens": 945,
+   "tool_calls": []
+  },
+  {
+   "t_ms": 9346.8,
+   "node": "verify",
+   "issues": [
+    "`skipna=True` is not in its cited sources (S3, S4, S1, S2)",
+    "`skipna=False` is not in its cited sources (S3, S4, S1, S2)",
+    "`skipna=False` is not in its cited sources (S13)"
+   ]
+  },
+  {
+   "t_ms": 16338.8,
+   "node": "agent",
+   "ms": 6992,
+   "input_tokens": 10392,
+   "output_tokens": 1519,
+   "tool_calls": []
+  },
+  {
+   "t_ms": 16339.5,
+   "node": "verify",
+   "issues": []
+  }
+ ]
+}

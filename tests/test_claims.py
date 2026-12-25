@@ -2,7 +2,7 @@
 
 from langchain_core.messages import AIMessage, HumanMessage
 
-from reposcout.agent.claims import ClaimChecker, cited_sources, parse_unsupported
+from reposcout.agent.claims import ClaimChecker, cited_ids, cited_sources, parse_unsupported
 from reposcout.agent.graph import RepoAgent
 from reposcout.agent.tools import SourceRegistry
 from reposcout.chunk import Chunk
@@ -55,14 +55,17 @@ def test_clean_answer_passes_without_retry():
     assert [e["node"] for e in r.trace].count("claim_check") == 1
 
 
-def test_citation_problems_are_fixed_before_claims_are_checked():
-    r, _, checker = run_with_checker([
+def test_citation_and_claim_problems_go_back_together():
+    r, model, checker = run_with_checker([
         AIMessage("", tool_calls=[call("search_code", {"query": "add task"}, 1)]),
-        AIMessage("Use `insert_task` [S1]."),  # fails check_answer: no claim check yet
+        AIMessage("Use `insert_task`; tasks are sorted afterwards [S1]."),
         AIMessage("Use `add_task` [S1]."),
-    ], [])
-    assert r.stop_reason == "answered"
-    assert "claim_check" not in [e["node"] for e in r.trace] and not checker.seen
+    ], [FLAG])
+    assert r.stop_reason == "answered" and len(checker.seen) == 1
+    feedback = [m for m in model.seen[2] if isinstance(m, HumanMessage)][-1].content
+    assert "insert_task" in feedback and "tasks are sorted" in feedback
+    # The feedback still holds the original citation-check wording, once.
+    assert feedback.count("failed a citation check") == 1 and feedback.count("full answer only") == 1
 
 
 def test_still_unsupported_after_retry_is_returned_with_issues():
@@ -94,3 +97,8 @@ def test_cited_sources_sends_only_cited_text_as_seen():
     out = cited_sources("A does nothing [S1].", reg)
     assert "a.py" in out and out.count("def a()") == 1 and "b.py" not in out
     assert cited_sources("No citations here.", reg) == ""
+
+
+def test_cited_ids_reads_grouped_citations():
+    assert cited_ids("A [S19, S20] and B [S3][S4], again [S19].") == ["S19", "S20", "S3", "S4"]
+    assert cited_ids("see [1] and [note]") == []

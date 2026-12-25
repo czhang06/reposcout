@@ -49,6 +49,25 @@ and continues from the first unfinished step here.
    on `reposcout agent`, eval mode `agent-claims` (own checkpoint file; export still picks the plain
    `agent` run, so the dashboard is unchanged). `tests/test_claims.py`: 7 tests. `pytest`: 71 passed.
 
+10. **3:05 AM — Pilot 1 stopped after 11 questions; two design fixes.** (Answers kept in
+    `results/claims-pandas/pilot1/`, not used for results.)
+    - The claim check ran on only 4 of 10 answers: the existing citation check failed first on
+      the other 6 (often on literal identifiers like `skipna=True` not appearing verbatim),
+      which used the only retry. Now the claim check runs on the first pass whatever the
+      citation check found, and both lists go back to the agent in one retry. It adds one
+      cheap call per answer (1.5K-4.4K input tokens so far, about $0.0003).
+    - `[S19, S20]`-style citations: the checker only read `[S19]` brackets, so it was told
+      grouped sources weren't provided. `claims.cited_ids` now reads both forms.
+    - On those 10 questions, faithful 40% vs 60% for the published run on the same questions,
+      correctness 1.4 vs 1.1. Too few to read anything into.
+11. **Pre-existing measurement gap (not fixed, published numbers unchanged).** The agent's
+    citation parser (`graph._SID`) also ignores grouped `[Sa, Sb]` citations, for the citation
+    check and for "cited a gold file". It affects 19/300 pandas and 8/300 Airflow agent answers
+    (0 RAG answers: RAG cites `[n]`). It can only lower the agent's measured citation rate, so
+    the published agent-over-RAG citation gains are, if anything, understated. Kept as is so the
+    new runs are scored exactly like their baselines; worth fixing in a separate change.
+
 ## Spend
 | Step | Questions | API spend |
 |---|---|---|
+| Pilot 1 (stopped, design fixed) | 11 | $0.059 |

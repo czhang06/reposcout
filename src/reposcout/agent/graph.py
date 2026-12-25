@@ -253,8 +253,9 @@ class RepoAgent:
             can_retry = state["verify_retries"] < b.max_verify_retries and not state.get("stop_reason")
             claims, tin, tout = [], 0, 0
             # The claim check costs a model call, so it runs only while a retry can still
-            # fix what it finds, and only once the citations themselves are valid.
-            if self.claim_checker and can_retry and not issues:
+            # fix what it finds. It runs even when the citation check failed: that check
+            # fails often, and both kinds of problem go back in the same single retry.
+            if self.claim_checker and can_retry:
                 c = self.claim_checker.check(text, toolbox.registry)
                 claims, tin, tout = [f"unsupported claim: {i}" for i in c.issues], c.input_tokens, c.output_tokens
                 log("claim_check", ms=round(c.ms), input_tokens=tin, output_tokens=tout,
@@ -262,18 +263,20 @@ class RepoAgent:
             issues = issues + claims
             log("verify", issues=issues)
             if issues and can_retry:
+                cite = [i for i in issues if not i.startswith("unsupported claim: ")]
+                parts = []
+                if cite:
+                    parts.append("Your answer failed a citation check:\n- " + "\n- ".join(cite) +
+                                 "\nFix it: cite only [S#] ids from tool results, and only name identifiers "
+                                 "that appear in the sources you cite.")
                 if claims:
-                    feedback = ("A check found claims that the sources you cited do not show:\n- " +
-                                "\n- ".join(c.removeprefix("unsupported claim: ") for c in claims) +
-                                "\nFor each one: search or read until you find a source that shows it and "
-                                "cite that, or remove the claim, or say plainly that the sources do not show "
-                                "it. Keep the parts that are supported. Then reply with the full answer only, "
-                                "as if answering for the first time.")
-                else:
-                    feedback = ("Your answer failed a citation check:\n- " + "\n- ".join(issues) +
-                                "\nFix it: cite only [S#] ids from tool results, and only name identifiers "
-                                "that appear in the sources you cite. You may search or read more first. "
-                                "Then reply with the full answer only, as if answering for the first time.")
+                    parts.append("A check found claims that the sources you cited do not show:\n- " +
+                                 "\n- ".join(c.removeprefix("unsupported claim: ") for c in claims) +
+                                 "\nFor each one: search or read until you find a source that shows it and "
+                                 "cite that, or remove the claim, or say plainly that the sources do not show "
+                                 "it. Keep the parts that are supported.")
+                feedback = "\n\n".join(parts) + ("\nYou may search or read more first. Then reply with the full "
+                                                 "answer only, as if answering for the first time.")
                 return {"messages": [HumanMessage(feedback)], "verify_retries": state["verify_retries"] + 1,
                         "issues": issues, "input_tokens": tin, "output_tokens": tout}
             return {"issues": issues, "input_tokens": tin, "output_tokens": tout,

@@ -1,0 +1,162 @@
+{
+ "question": "How does DataFrame.apply with raw=True handle a function that returns list-likes of a different length than the input rows?",
+ "answer": "With `raw=True`, the length of the first returned list sets the output shape, and the code does not check later results against it.\n\n- **Shape comes from the first result.** `apply_raw` calls the function on the first row (or column). If the result is not a scalar, it converts it to an array and allocates `result` with shape `(len(values), *first.shape)` [S11][S1]. The output width is therefore the length of the first returned list, not the input's column count.\n- **Later results are not validated.** Each later output is written into that preallocated array with `result[i, ...] = np.asanyarray(...)` [S11][S1]. The code has no explicit length check. A later result of a different length would likely fail at this assignment with a numpy broadcasting error, but the code I read does not show that error, so I can't confirm it.\n- **Labels are kept only when lengths match.** For 2-D results, the index is kept only if `len(result)` equals the number of input rows, and the columns only if `result.shape[1]` equals the number of input columns. Otherwise that label is set to `None` [S11]. The code references GH#34822 for this [S11].\n- **Scalar results take a different path.** If the function returns scalars, the code builds a 1-D result instead [S11].\n\nFor comparison, the other `result_type` options handle list results differently, and the docstring documents both. `DataFrame.apply`'s docstring shows `result_type='broadcast'`, which gives the same shape whether a list or scalar is returned, and it also shows an `expand` example [S9]. The broadcast path lives in `apply_broadcast`. It raises `ValueError(\"cannot broadcast result\")` when a returned list's length does not match the row count [S8]. The `expand` path for column-wise results calls `infer_to_same_shape` when `self.result_type == \"expand\"` [S7]. Neither of these is used by `raw=True`.",
+ "citations": [
+  {
+   "sid": "S11",
+   "location": "pandas/core/apply.py:1330-1356",
+   "url": "https://github.com/pandas-dev/pandas/blob/cf335f519551a2c0aaa6b05d0ff032b955b0d57c/pandas/core/apply.py#L1330-L1356",
+   "kind": "code",
+   "path": "pandas/core/apply.py"
+  },
+  {
+   "sid": "S1",
+   "location": "pandas/core/apply.py:1305-1354",
+   "url": "https://github.com/pandas-dev/pandas/blob/cf335f519551a2c0aaa6b05d0ff032b955b0d57c/pandas/core/apply.py#L1305-L1354",
+   "kind": "code",
+   "path": "pandas/core/apply.py"
+  },
+  {
+   "sid": "S9",
+   "location": "pandas/core/frame.py:15755-15814",
+   "url": "https://github.com/pandas-dev/pandas/blob/cf335f519551a2c0aaa6b05d0ff032b955b0d57c/pandas/core/frame.py#L15755-L15814",
+   "kind": "code",
+   "path": "pandas/core/frame.py"
+  },
+  {
+   "sid": "S8",
+   "location": "pandas/core/apply.py:1356-1382",
+   "url": "https://github.com/pandas-dev/pandas/blob/cf335f519551a2c0aaa6b05d0ff032b955b0d57c/pandas/core/apply.py#L1356-L1382",
+   "kind": "code",
+   "path": "pandas/core/apply.py"
+  },
+  {
+   "sid": "S7",
+   "location": "pandas/core/apply.py:1766-1785",
+   "url": "https://github.com/pandas-dev/pandas/blob/cf335f519551a2c0aaa6b05d0ff032b955b0d57c/pandas/core/apply.py#L1766-L1785",
+   "kind": "code",
+   "path": "pandas/core/apply.py"
+  }
+ ],
+ "issues": [],
+ "rounds": 2,
+ "tool_calls": 3,
+ "tools_used": [
+  "search_code",
+  "search_code",
+  "read_file"
+ ],
+ "input_tokens": 20713,
+ "output_tokens": 2592,
+ "cost_usd": 0.0033673,
+ "latency_ms": 13215.729994000014,
+ "stop_reason": "answered",
+ "trace": [
+  {
+   "t_ms": 1416.0,
+   "node": "agent",
+   "ms": 1410,
+   "input_tokens": 1585,
+   "output_tokens": 207,
+   "tool_calls": [
+    {
+     "name": "search_code",
+     "args": {
+      "query": "FrameApply apply_raw raw=True function returns list-like",
+      "k": 5
+     }
+    },
+    {
+     "name": "search_code",
+     "args": {
+      "query": "apply_broadcast wrap_results_for_axis result_type",
+      "k": 5
+     }
+    }
+   ]
+  },
+  {
+   "t_ms": 1452.0,
+   "node": "tool",
+   "tool": "search_code",
+   "args": {
+    "query": "FrameApply apply_raw raw=True function returns list-like",
+    "k": 5
+   },
+   "results": 5,
+   "error": null,
+   "ms": 35.3
+  },
+  {
+   "t_ms": 1500.6,
+   "node": "tool",
+   "tool": "search_code",
+   "args": {
+    "query": "apply_broadcast wrap_results_for_axis result_type",
+    "k": 5
+   },
+   "results": 5,
+   "error": null,
+   "ms": 48.6
+  },
+  {
+   "t_ms": 2434.2,
+   "node": "agent",
+   "ms": 929,
+   "input_tokens": 5517,
+   "output_tokens": 132,
+   "tool_calls": [
+    {
+     "name": "read_file",
+     "args": {
+      "path": "pandas/core/apply.py",
+      "start_line": 1330,
+      "end_line": 1356
+     }
+    }
+   ]
+  },
+  {
+   "t_ms": 2436.2,
+   "node": "tool",
+   "tool": "read_file",
+   "args": {
+    "path": "pandas/core/apply.py",
+    "start_line": 1330,
+    "end_line": 1356
+   },
+   "results": 1,
+   "error": null,
+   "ms": 1.2
+  },
+  {
+   "t_ms": 8471.5,
+   "node": "agent",
+   "ms": 6035,
+   "input_tokens": 6160,
+   "output_tokens": 1156,
+   "tool_calls": []
+  },
+  {
+   "t_ms": 8472.3,
+   "node": "verify",
+   "issues": [
+    "`result_type='broadcast'` is not in its cited sources (S8, S7)",
+    "`result_type='expand'` is not in its cited sources (S8, S7)"
+   ]
+  },
+  {
+   "t_ms": 13214.8,
+   "node": "agent",
+   "ms": 4742,
+   "input_tokens": 7451,
+   "output_tokens": 1097,
+   "tool_calls": []
+  },
+  {
+   "t_ms": 13215.5,
+   "node": "verify",
+   "issues": []
+  }
+ ]
+}

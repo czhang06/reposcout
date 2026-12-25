@@ -1,0 +1,210 @@
+{
+ "question": "Why does constructing a DataFrame with dtype=object lose IntEnum members and turn them into plain integers?",
+ "answer": "I couldn't find the code that turns `IntEnum` members into plain ints, so I can't confirm the mechanism. The sources show what the object-dtype path does, and it doesn't obviously convert values.\n\n- **Object dtype with list-like input:** `sanitize_array` sends list data that has a dtype to `_try_cast` [S12]. For `dtype == object` and non-ndarray input, `_try_cast` returns `construct_1d_object_array_from_listlike(arr)` directly, with no conversion step [S16]. Based on that code, the members should stay as they are.\n- **No dtype given:** the list is built with `construct_1d_object_array_from_listlike` and then passed to `maybe_convert_objects` with `convert_non_numeric=True` [S12]. This is the inference step that could change element types. The sources don't show whether it affects int subclasses such as `IntEnum`.\n- **Scalar with `dtype=object`:** the code calls `np.asarray(value, dtype=dtype)` [S5]. I found no element conversion in this path either.\n- **Other constructor paths:** `DataFrame.from_dict` accepts a `dtype` argument [S2]. I didn't find code in the sources that converts elements there.\n- **Why:** I found no PR or doc about `IntEnum` or enum handling in constructors.\n\nTo settle it, reproduce the case and check the element types after each step. Then read `lib.maybe_convert_objects` and the `DataFrame.__init__` path for dict and list input, which the sources I found don't cover.",
+ "citations": [
+  {
+   "sid": "S12",
+   "location": "pandas/core/construction.py:750-804",
+   "url": "https://github.com/pandas-dev/pandas/blob/cf335f519551a2c0aaa6b05d0ff032b955b0d57c/pandas/core/construction.py#L750-L804",
+   "kind": "code",
+   "path": "pandas/core/construction.py"
+  },
+  {
+   "sid": "S16",
+   "location": "pandas/core/construction.py:912-973",
+   "url": "https://github.com/pandas-dev/pandas/blob/cf335f519551a2c0aaa6b05d0ff032b955b0d57c/pandas/core/construction.py#L912-L973",
+   "kind": "code",
+   "path": "pandas/core/construction.py"
+  },
+  {
+   "sid": "S5",
+   "location": "pandas/core/dtypes/cast.py:1404-1432",
+   "url": "https://github.com/pandas-dev/pandas/blob/cf335f519551a2c0aaa6b05d0ff032b955b0d57c/pandas/core/dtypes/cast.py#L1404-L1432",
+   "kind": "code",
+   "path": "pandas/core/dtypes/cast.py"
+  },
+  {
+   "sid": "S2",
+   "location": "pandas/core/frame.py:1743-1802",
+   "url": "https://github.com/pandas-dev/pandas/blob/cf335f519551a2c0aaa6b05d0ff032b955b0d57c/pandas/core/frame.py#L1743-L1802",
+   "kind": "code",
+   "path": "pandas/core/frame.py"
+  }
+ ],
+ "issues": [],
+ "rounds": 4,
+ "tool_calls": 5,
+ "tools_used": [
+  "search_code",
+  "search_prs",
+  "search_code",
+  "search_code",
+  "search_code"
+ ],
+ "input_tokens": 53112,
+ "output_tokens": 2653,
+ "cost_usd": 0.006637700000000001,
+ "latency_ms": 14248.064763999992,
+ "stop_reason": "answered",
+ "trace": [
+  {
+   "t_ms": 1232.2,
+   "node": "agent",
+   "ms": 1226,
+   "input_tokens": 1585,
+   "output_tokens": 192,
+   "tool_calls": [
+    {
+     "name": "search_code",
+     "args": {
+      "query": "DataFrame constructor dtype=object IntEnum values converted to int",
+      "k": 5
+     }
+    },
+    {
+     "name": "search_prs",
+     "args": {
+      "query": "IntEnum dtype object DataFrame construction",
+      "k": 5
+     }
+    }
+   ]
+  },
+  {
+   "t_ms": 1272.7,
+   "node": "tool",
+   "tool": "search_code",
+   "args": {
+    "query": "DataFrame constructor dtype=object IntEnum values converted to int",
+    "k": 5
+   },
+   "results": 5,
+   "error": null,
+   "ms": 39.6
+  },
+  {
+   "t_ms": 1396.0,
+   "node": "tool",
+   "tool": "search_prs",
+   "args": {
+    "query": "IntEnum dtype object DataFrame construction",
+    "k": 5
+   },
+   "results": 5,
+   "error": null,
+   "ms": 123.3
+  },
+  {
+   "t_ms": 3072.8,
+   "node": "agent",
+   "ms": 1676,
+   "input_tokens": 5354,
+   "output_tokens": 322,
+   "tool_calls": [
+    {
+     "name": "search_code",
+     "args": {
+      "query": "sanitize_array object dtype list conversion int subclass enum",
+      "k": 5
+     }
+    }
+   ]
+  },
+  {
+   "t_ms": 3740.7,
+   "node": "tool",
+   "tool": "search_code",
+   "args": {
+    "query": "sanitize_array object dtype list conversion int subclass enum",
+    "k": 5
+   },
+   "results": 5,
+   "error": null,
+   "ms": 667.2
+  },
+  {
+   "t_ms": 5175.8,
+   "node": "agent",
+   "ms": 1430,
+   "input_tokens": 8917,
+   "output_tokens": 253,
+   "tool_calls": [
+    {
+     "name": "search_code",
+     "args": {
+      "query": "_try_cast function np.array dtype object list",
+      "k": 3
+     }
+    }
+   ]
+  },
+  {
+   "t_ms": 5256.3,
+   "node": "tool",
+   "tool": "search_code",
+   "args": {
+    "query": "_try_cast function np.array dtype object list",
+    "k": 3
+   },
+   "results": 3,
+   "error": null,
+   "ms": 79.8
+  },
+  {
+   "t_ms": 8770.8,
+   "node": "agent",
+   "ms": 3514,
+   "input_tokens": 11091,
+   "output_tokens": 716,
+   "tool_calls": []
+  },
+  {
+   "t_ms": 8771.5,
+   "node": "verify",
+   "issues": [
+    "`lib.maybe_convert_objects(..., convert_non_numeric=True)` is not in its cited sources (S12)"
+   ]
+  },
+  {
+   "t_ms": 11390.1,
+   "node": "agent",
+   "ms": 2618,
+   "input_tokens": 11930,
+   "output_tokens": 570,
+   "tool_calls": [
+    {
+     "name": "search_code",
+     "args": {
+      "query": "maybe_convert_objects convert_non_numeric",
+      "k": 3
+     }
+    }
+   ]
+  },
+  {
+   "t_ms": 11813.0,
+   "node": "tool",
+   "tool": "search_code",
+   "args": {
+    "query": "maybe_convert_objects convert_non_numeric",
+    "k": 3
+   },
+   "results": 3,
+   "error": null,
+   "ms": 422.4
+  },
+  {
+   "t_ms": 14247.2,
+   "node": "agent",
+   "ms": 2433,
+   "input_tokens": 14235,
+   "output_tokens": 600,
+   "tool_calls": []
+  },
+  {
+   "t_ms": 14247.8,
+   "node": "verify",
+   "issues": []
+  }
+ ]
+}

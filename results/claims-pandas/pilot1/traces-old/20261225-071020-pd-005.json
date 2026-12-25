@@ -1,0 +1,144 @@
+{
+ "question": "Why does Rolling.max accept arbitrary extra positional and keyword arguments that other rolling methods don't?",
+ "answer": "The premise is incorrect. `Rolling.max` does not take arbitrary extra positional or keyword arguments. Its parameters are `numeric_only`, `engine` and `engine_kwargs` [S2].\n\nThe other rolling aggregations have the same parameters. `RollingAndExpandingMixin.sum`, `min` and `median` are defined with `numeric_only`, `engine` and `engine_kwargs` [S6][S3][S8]. `max` is defined in that same mixin [S1].\n\nThe only rolling method I found that takes `*args` and `**kwargs` is `Rolling.pipe`. It forwards them to the function you pass in: `super().pipe(func, *args, **kwargs)` [S4][S5]. That is probably the method you saw.",
+ "citations": [
+  {
+   "sid": "S2",
+   "location": "pandas/core/window/rolling.py:2526-2589",
+   "url": "https://github.com/pandas-dev/pandas/blob/cf335f519551a2c0aaa6b05d0ff032b955b0d57c/pandas/core/window/rolling.py#L2526-L2589",
+   "kind": "code",
+   "path": "pandas/core/window/rolling.py"
+  },
+  {
+   "sid": "S6",
+   "location": "pandas/core/window/rolling.py:1651-1671",
+   "url": "https://github.com/pandas-dev/pandas/blob/cf335f519551a2c0aaa6b05d0ff032b955b0d57c/pandas/core/window/rolling.py#L1651-L1671",
+   "kind": "code",
+   "path": "pandas/core/window/rolling.py"
+  },
+  {
+   "sid": "S3",
+   "location": "pandas/core/window/rolling.py:1695-1715",
+   "url": "https://github.com/pandas-dev/pandas/blob/cf335f519551a2c0aaa6b05d0ff032b955b0d57c/pandas/core/window/rolling.py#L1695-L1715",
+   "kind": "code",
+   "path": "pandas/core/window/rolling.py"
+  },
+  {
+   "sid": "S8",
+   "location": "pandas/core/window/rolling.py:1739-1758",
+   "url": "https://github.com/pandas-dev/pandas/blob/cf335f519551a2c0aaa6b05d0ff032b955b0d57c/pandas/core/window/rolling.py#L1739-L1758",
+   "kind": "code",
+   "path": "pandas/core/window/rolling.py"
+  },
+  {
+   "sid": "S1",
+   "location": "pandas/core/window/rolling.py:1673-1693",
+   "url": "https://github.com/pandas-dev/pandas/blob/cf335f519551a2c0aaa6b05d0ff032b955b0d57c/pandas/core/window/rolling.py#L1673-L1693",
+   "kind": "code",
+   "path": "pandas/core/window/rolling.py"
+  },
+  {
+   "sid": "S4",
+   "location": "pandas/core/window/rolling.py:2339-2398",
+   "url": "https://github.com/pandas-dev/pandas/blob/cf335f519551a2c0aaa6b05d0ff032b955b0d57c/pandas/core/window/rolling.py#L2339-L2398",
+   "kind": "code",
+   "path": "pandas/core/window/rolling.py"
+  },
+  {
+   "sid": "S5",
+   "location": "pandas/core/window/rolling.py:2389-2424",
+   "url": "https://github.com/pandas-dev/pandas/blob/cf335f519551a2c0aaa6b05d0ff032b955b0d57c/pandas/core/window/rolling.py#L2389-L2424",
+   "kind": "code",
+   "path": "pandas/core/window/rolling.py"
+  }
+ ],
+ "issues": [],
+ "rounds": 1,
+ "tool_calls": 2,
+ "tools_used": [
+  "search_code",
+  "search_code"
+ ],
+ "input_tokens": 14428,
+ "output_tokens": 1213,
+ "cost_usd": 0.0020493,
+ "latency_ms": 6723.021231000019,
+ "stop_reason": "answered",
+ "trace": [
+  {
+   "t_ms": 1403.2,
+   "node": "agent",
+   "ms": 1398,
+   "input_tokens": 1586,
+   "output_tokens": 201,
+   "tool_calls": [
+    {
+     "name": "search_code",
+     "args": {
+      "query": "Rolling max method *args **kwargs",
+      "k": 5
+     }
+    },
+    {
+     "name": "search_code",
+     "args": {
+      "query": "_validate_numeric_only or args kwargs NUMBA_FUNC_CACHE rolling window aggregation",
+      "k": 5
+     }
+    }
+   ]
+  },
+  {
+   "t_ms": 1429.5,
+   "node": "tool",
+   "tool": "search_code",
+   "args": {
+    "query": "Rolling max method *args **kwargs",
+    "k": 5
+   },
+   "results": 5,
+   "error": null,
+   "ms": 25.5
+  },
+  {
+   "t_ms": 1605.6,
+   "node": "tool",
+   "tool": "search_code",
+   "args": {
+    "query": "_validate_numeric_only or args kwargs NUMBA_FUNC_CACHE rolling window aggregation",
+    "k": 5
+   },
+   "results": 5,
+   "error": null,
+   "ms": 176.1
+  },
+  {
+   "t_ms": 4108.6,
+   "node": "agent",
+   "ms": 2502,
+   "input_tokens": 6144,
+   "output_tokens": 427,
+   "tool_calls": []
+  },
+  {
+   "t_ms": 4109.2,
+   "node": "verify",
+   "issues": [
+    "`max(self, numeric_only: bool = False, engine=None, engine_kwargs=None)` is not in its cited sources (S2)"
+   ]
+  },
+  {
+   "t_ms": 6722.1,
+   "node": "agent",
+   "ms": 2613,
+   "input_tokens": 6698,
+   "output_tokens": 585,
+   "tool_calls": []
+  },
+  {
+   "t_ms": 6722.8,
+   "node": "verify",
+   "issues": []
+  }
+ ]
+}
