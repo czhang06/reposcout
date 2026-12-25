@@ -92,17 +92,38 @@ Times are ET, Dec 24 2026.
     answer evals, which need to run outside cloud sessions (`scripts/run_pandas_evals.sh 20`,
     then without `20`).
 
-## Summary
-| Finding (Airflow v2) | pandas | Verdict |
-|---|---|---|
-| Hybrid beats vector-only, +5.9 pts recall@5 | −1.3 pts [−4.7, +2.0] | not replicated |
-| Rerankers worse at 11–62× latency | MRR −0.06/−0.05 (significant), recall unchanged, 11–72× | partly replicated |
-| Agent beats single-shot RAG (citation, correctness) at ~4× cost | not run (API key refused in cloud) | not tested yet |
-12. **5:20 PM — Unblocked; full run started.** Charles turned on the setting that lets
-    cloud sessions use API keys from other organizations, and a pilot session he started
-    measured **$0.087 for 20 questions (both modes), projected $1.31 for 300**, well under
-    the $15 budget. That session's results weren't committed (it was waiting on Charles),
-    so a new worker reruns the pilot (about $0.09 again, so roughly $1.40 in all) to satisfy
-    the runner's budget guard, then the full 300, and commits results plus the dashboard's
-    pandas data. Pilot readout (20 newest questions, not a random draw): mean correctness
-    RAG 0.80, agent 1.40.
+13. **9:15 PM — Answer evals done (300 questions, both modes).** Worker session ran the
+    pilot again, then the full set: `results/v2-pandas/answers-20261225-014147.json` (RAG)
+    and `answers-20261225-021228.json` (agent); the four 20-question pilot files stay as
+    records. It paused once on the Claude subscription's 5-hour limit (the judge) and
+    resumed from checkpoints. Verified here with `reposcout compare-answers` (paired
+    bootstrap, 10,000 resamples):
+    - mean correctness 0.85 → 1.27, +0.42 [+0.34, +0.51]; fully correct 29% → 44%,
+      +15 pts [+10, +20]; cited a gold file 76% → 92%, +16 pts [+11, +21]; abstained
+      53% → 27%, −25 pts [−31, −20];
+    - **faithful 72% → 56%, −16 pts [−23, −9]**: the agent is *less* faithful on pandas
+      (Airflow: 88% vs 87%, no difference). I read a sample of the judge's reasons: they
+      are real overreach (claims about code paths no cited source shows), not grading
+      noise. Part of it is that the agent answers 76 more questions instead of
+      abstaining, but among answered questions it is still lower (56% vs 64%).
+    - cost per answer $0.0010 → $0.0040, +$0.0030 [+$0.0027, +$0.0033] (4.0×); p50
+      latency 4.6 s → 9.9 s, mean +5.6 s [+5.0, +6.2] (2.2×). 28 agent answers ended
+      "unverified" (verify node still unhappy after its retry), 1 hit max rounds.
+    - API spend: $1.50 for the worker's run (its pilot is part of the 300) + $0.09 for
+      the first pilot session = **$1.59 of the $15 budget**.
+    - Added `pandas_v2` to `INDEXES` in export.py (the worker had patched it only at
+      runtime) and re-exported the dashboard data; identical apart from the timestamp.
+      Agent traces weren't committed, so the pandas tab has no per-question tool
+      timelines (as the Airflow tab lacks them for 218 questions).
+
+## Final summary
+| Finding (Airflow v2) | Airflow | pandas | Verdict |
+|---|---|---|---|
+| Hybrid beats vector-only (recall@5) | +5.9 pts [+2.2, +9.7] | −1.3 pts [−4.7, +2.0] | not replicated |
+| Rerankers make retrieval worse | MRR −0.11/−0.13, recall −4.6/−5.3 pts, 11–62× latency | MRR −0.06/−0.05, recall ±0.4 pts (n.s.), 11–72× | partly replicated |
+| Agent beats RAG on gold-file citation | 79% → 90%, +11 [+7, +15] | 76% → 92%, +16 [+11, +21] | replicated |
+| Agent beats RAG on correctness | 1.10 → 1.25, +0.15 [+0.07, +0.23] | 0.85 → 1.27, +0.42 [+0.34, +0.51] | replicated (larger) |
+| ~4× cost, ~2× p50 latency | 3.9×, 1.8× | 4.0×, 2.2× | replicated |
+| (not a v2 headline) faithfulness unchanged | 88% vs 87% | 72% → 56%, −16 [−23, −9] | new: agent less faithful on pandas |
+
+Total API spend: $1.59.

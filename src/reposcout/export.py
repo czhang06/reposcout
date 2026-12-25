@@ -26,6 +26,7 @@ AIRFLOW_URL = "https://github.com/apache/airflow"
 INDEXES = {
     "airflow_v1": {"chunks": 2559, "code_chunks": 1081, "doc_chunks": 1478, "prs": 701, "embed_seconds": 198},
     "airflow_v2": {"chunks": 6190, "code_chunks": 4742, "doc_chunks": 1448, "prs": 2066, "embed_seconds": 450},
+    "pandas_v2": {"chunks": 10524, "code_chunks": 9251, "doc_chunks": 1273, "prs": 4438, "embed_seconds": 820},
 }
 # Where each eval set's results live, and the codebase it asks about.
 DATASETS = {
