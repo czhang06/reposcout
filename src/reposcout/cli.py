@@ -103,12 +103,14 @@ def agent(
     question: str,
     repo: Path = typer.Option(Path("data/airflow"), exists=True, file_okay=False, help="Indexed checkout, for read_file"),
     trace: bool = typer.Option(False, help="Print each step and save the trace to results/traces"),
+    claim_check: bool = typer.Option(None, "--claim-check/--no-claim-check",
+                                     help="Check each claim against its cited sources (default: REPOSCOUT_CLAIM_CHECK)"),
 ):
     """Answer with the LangGraph agent: it searches and reads the code, then cites verified sources."""
     from reposcout.agent.run import ToolboxFactory, make_agent, save_trace
 
     s, embedder, store = _setup()
-    r = make_agent(s).run(question, ToolboxFactory(s, embedder, store, repo)())
+    r = make_agent(s, claim_check=claim_check).run(question, ToolboxFactory(s, embedder, store, repo)())
     if trace:
         for e in r.trace:
             detail = {k: v for k, v in e.items() if k not in ("t_ms", "node")}
@@ -181,7 +183,8 @@ def eval_answers(
     dataset: Path = typer.Option(Path("evals/airflow_v2.jsonl"), exists=True),
     limit: int = typer.Option(None, help="Only the first N questions (cheap smoke run)"),
     judge_model: str = typer.Option(None, "--judge", help="claude-code:<model>, anthropic:<model> or ollama:<model>"),
-    mode: str = typer.Option("agent", help="agent (LangGraph tool loop) or rag (single-shot baseline)"),
+    mode: str = typer.Option("agent", help="agent (LangGraph tool loop), agent-claims (agent with the claim "
+                             "check in its verify step) or rag (single-shot baseline)"),
     out: Path = typer.Option(Path("results")),
 ):
     """Answer each eval question, then grade it with an LLM judge.
@@ -204,13 +207,15 @@ def eval_answers(
         answerer = rag_answerer(retriever, cfg, get_chat_model(s.chat_model, s.max_answer_tokens),
                                 model_name(s.chat_model), s.top_k, s.github_repo)
         label = f"rag ({cfg.label}) -> {model_name(s.chat_model)}"
-    elif mode == "agent":
+    elif mode in ("agent", "agent-claims"):
         from reposcout.agent.run import ToolboxFactory, make_agent
 
-        answerer = agent_answerer(make_agent(s), ToolboxFactory(s, embedder, store, repo), out / "traces")
-        label = f"agent -> {model_name(s.chat_model)}"
+        claims = mode == "agent-claims"
+        answerer = agent_answerer(make_agent(s, claim_check=claims), ToolboxFactory(s, embedder, store, repo),
+                                  out / "traces")
+        label = f"agent{' + claim check' if claims else ''} -> {model_name(s.chat_model)}"
     else:
-        raise typer.BadParameter("mode must be 'agent' or 'rag'")
+        raise typer.BadParameter("mode must be 'agent', 'agent-claims' or 'rag'")
     # One checkpoint per (mode, answer model, judge, dataset): re-running resumes it.
     slug = "-".join(x.replace(":", "_").replace("/", "_") for x in (mode, s.chat_model, judge.name, dataset.stem))
     checkpoint = out / "checkpoints" / f"{slug}.jsonl"

@@ -9,7 +9,8 @@ r"""The agent as a LangGraph state machine.
 - agent: the LLM with tools bound decides to call tools or answer.
 - tools: runs each call through Toolbox (argument validation, source registry).
 - finalize: when the step or token budget runs out, asks for an answer with no tools.
-- verify: checks the citations before the answer is returned (see check_answer).
+- verify: checks the citations before the answer is returned (see check_answer), and,
+  with a ClaimChecker, whether each claim follows from the sources it cites (claims.py).
 
 Guardrails: a maximum number of tool rounds, a maximum number of tool calls, a cap on
 input tokens, and a wall-clock timeout.
@@ -30,6 +31,7 @@ from pydantic import BaseModel, Field, create_model
 from langgraph.graph import END, START, StateGraph
 from langgraph.graph.message import add_messages
 
+from reposcout.agent.claims import ClaimChecker
 from reposcout.agent.tools import TOOL_SPECS, SourceRegistry, ToolError, Toolbox
 from reposcout.project import localize
 from reposcout.config import cost_usd
@@ -158,10 +160,13 @@ def _localized_schema(schema: type[BaseModel]) -> type[BaseModel]:
 
 
 class RepoAgent:
-    def __init__(self, llm: BaseChatModel, model: str, budget: Budget | None = None):
+    def __init__(self, llm: BaseChatModel, model: str, budget: Budget | None = None,
+                 claim_checker: ClaimChecker | None = None):
         self.llm = llm
         self.model = model
         self.budget = budget or Budget()
+        # Uses the same model as the agent, so cost_usd covers its tokens too.
+        self.claim_checker = claim_checker
         tools = _lc_tools()
         self.llm_with_tools = llm.bind_tools(tools)
         # For the forced final answer. Claude ties its thinking blocks to the exact
@@ -243,16 +248,36 @@ class RepoAgent:
                     "input_tokens": tin, "output_tokens": tout, "stop_reason": reason}
 
         def verify(state: AgentState):
-            issues = check_answer(message_text(state["messages"][-1]), toolbox.registry)
+            text = message_text(state["messages"][-1])
+            issues = check_answer(text, toolbox.registry)
+            can_retry = state["verify_retries"] < b.max_verify_retries and not state.get("stop_reason")
+            claims, tin, tout = [], 0, 0
+            # The claim check costs a model call, so it runs only while a retry can still
+            # fix what it finds, and only once the citations themselves are valid.
+            if self.claim_checker and can_retry and not issues:
+                c = self.claim_checker.check(text, toolbox.registry)
+                claims, tin, tout = [f"unsupported claim: {i}" for i in c.issues], c.input_tokens, c.output_tokens
+                log("claim_check", ms=round(c.ms), input_tokens=tin, output_tokens=tout,
+                    unsupported=len(c.issues), skipped=c.skipped or None)
+            issues = issues + claims
             log("verify", issues=issues)
-            if issues and state["verify_retries"] < b.max_verify_retries and not state.get("stop_reason"):
-                feedback = ("Your answer failed a citation check:\n- " + "\n- ".join(issues) +
-                            "\nFix it: cite only [S#] ids from tool results, and only name identifiers "
-                            "that appear in the sources you cite. You may search or read more first. "
-                            "Then reply with the full answer only, as if answering for the first time.")
+            if issues and can_retry:
+                if claims:
+                    feedback = ("A check found claims that the sources you cited do not show:\n- " +
+                                "\n- ".join(c.removeprefix("unsupported claim: ") for c in claims) +
+                                "\nFor each one: search or read until you find a source that shows it and "
+                                "cite that, or remove the claim, or say plainly that the sources do not show "
+                                "it. Keep the parts that are supported. Then reply with the full answer only, "
+                                "as if answering for the first time.")
+                else:
+                    feedback = ("Your answer failed a citation check:\n- " + "\n- ".join(issues) +
+                                "\nFix it: cite only [S#] ids from tool results, and only name identifiers "
+                                "that appear in the sources you cite. You may search or read more first. "
+                                "Then reply with the full answer only, as if answering for the first time.")
                 return {"messages": [HumanMessage(feedback)], "verify_retries": state["verify_retries"] + 1,
-                        "issues": issues}
-            return {"issues": issues, "stop_reason": state.get("stop_reason") or ("answered" if not issues else "unverified")}
+                        "issues": issues, "input_tokens": tin, "output_tokens": tout}
+            return {"issues": issues, "input_tokens": tin, "output_tokens": tout,
+                    "stop_reason": state.get("stop_reason") or ("answered" if not issues else "unverified")}
 
         def route_verify(state: AgentState) -> str:
             last = state["messages"][-1]

@@ -1,0 +1,54 @@
+# Claim check in the verify step: decision log
+
+Started 2026-12-25, 2:00 AM ET, overnight, on branch `agent/claim-check` (from main `50884e1`).
+Charles asked for it after the pandas run, where the agent was less faithful to its cited
+sources than single-shot RAG (56% vs 72%, −16 pts [−23, −9]); on Airflow they tied (87% vs 88%).
+Rules carried over from the second-codebase brief: work on a branch, open a PR, don't merge;
+API spend is real money, so pilot first and log the spend; no AI attribution in commits.
+
+## Plan
+1. Add a model-based claim check to the verify node, off by default (published runs unchanged).
+2. Pilot: 20 pandas questions with the check. Measure cost, look at what it flags.
+3. Full runs: 300 pandas, then 300 Airflow, mode `agent-claims`.
+4. Compare against the published agent runs (paired bootstrap), report, open a PR.
+5. Update resume-kit `projects/reposcout.md`.
+
+If the Claude usage limit stops work (resets 3:40 AM ET), a scheduled task resumes at 4:00 AM ET
+and continues from the first unfinished step here.
+
+## Decisions
+1. **What the check does.** After `check_answer` passes, one extra call to the answer model
+   (Haiku) gets the answer plus the text of the sources it cites, as the agent saw them, and
+   returns JSON listing claims those sources don't support (`src/reposcout/agent/claims.py`).
+   If it lists any, the verify node sends them back to the agent, which can read more, cite a
+   source that shows the claim, drop it, or say it isn't shown. Same single retry as the existing
+   citation check. Why: the existing check is mechanical (real ids, identifiers present), and the
+   judge's pandas reasons were about claims that cite the right file but say more than it shows.
+2. **Only cited sources, not everything the agent saw.** The judge grades against all sources the
+   agent saw; the checker is stricter and holds each claim to what the answer cites, which is the
+   agent's own prompt rule. Risk: it may push the agent to drop claims that an uncited source
+   supports. Watch correctness, not just faithfulness.
+3. **Runs only when a retry is still possible**, and only after the citation check passes. No
+   second check after the retry: it would cost a call with nothing left to fix. So `issues_left`
+   counts only mechanical issues; the judge measures whether the retry worked.
+4. **Fails open.** An unreadable checker reply passes the answer (logged as `skipped`).
+5. **Same model as the agent** (claude-haiku-5-5), so the answer cost includes the check. A
+   stronger checker would cost more per answer; try Haiku first.
+6. **Baselines: the published agent runs**, not fresh ones: pandas
+   `results/v2-pandas/answers-20261225-021228.json`, Airflow `results/answers-20261201-140617.json`.
+   Same code apart from the check, same models, judge and questions, so paired differences are
+   fair, though they include run-to-run noise. For scale: two plain agent runs on the same 20
+   pandas questions (the pilots) gave faithful 50% vs 60% and correctness 1.40 vs 1.35. A fresh
+   baseline would cost ~$1.20 per codebase; not worth it unless the result is borderline.
+7. **Caveat to report:** the checker targets the same property the judge grades (faithfulness),
+   with a different model (Haiku checks, Sonnet judges). A gain partly measures agreement with the
+   judge's standard; correctness and abstention show whether answers got better or just shorter.
+8. **Budget: $6 cap for this work, stop at $5.50.** Plain agent runs cost $1.20 per 300; the check
+   adds one call per answer plus some retries. The pilot sets the projection.
+9. **Code and tests.** `claim_check` setting (`REPOSCOUT_CLAIM_CHECK`, default off), `--claim-check`
+   on `reposcout agent`, eval mode `agent-claims` (own checkpoint file; export still picks the plain
+   `agent` run, so the dashboard is unchanged). `tests/test_claims.py`: 7 tests. `pytest`: 71 passed.
+
+## Spend
+| Step | Questions | API spend |
+|---|---|---|
