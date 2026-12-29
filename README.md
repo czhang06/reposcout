@@ -1,6 +1,6 @@
 # RepoScout
 
-Agentic RAG over the Apache Airflow codebase, docs and issues. It answers developer
+Agentic RAG over large Python codebases (Apache Airflow, pandas), their docs and issues. It answers developer
 questions with `file:line` citations that link to GitHub at the indexed commit.
 
 **[Eval dashboard →](https://czhang06.github.io/reposcout/)** retrieval ablation, agent vs

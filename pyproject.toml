@@ -1,7 +1,7 @@
 [project]
 name = "reposcout"
 version = "0.1.0"
-description = "Agentic RAG over the Apache Airflow codebase, docs and issues, with cited answers and a measured eval harness."
+description = "Agentic RAG over large Python codebases, their docs and issues, with cited answers and a measured eval harness."
 requires-python = ">=3.12"
 dependencies = [
     "fastapi>=0.115",
