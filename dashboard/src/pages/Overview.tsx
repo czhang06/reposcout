@@ -33,7 +33,7 @@ export default function Overview() {
 
   return (
     <Page title="RepoScout"
-          lede={<>Agentic RAG over the {meta.codebase ?? "Apache Airflow"} codebase, docs and merged PRs. It answers developer questions with{" "}
+          lede={<>Agentic RAG over large Python codebases, their docs and merged PRs. It answers developer questions with{" "}
             <code>file:line</code> citations that link to GitHub at the indexed commit, and it is measured on{" "}
             {meta.n_questions} questions built from real {short(meta)} bug fixes.</>}>
       <div className="grid g4">
